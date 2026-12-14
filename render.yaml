@@ -41,3 +41,19 @@ services:
       # "postgres" and add the POSTGRES_* variables to use Render Postgres.
       - key: DATABASE_ENGINE
         value: "sqlite"
+      # --- AI research assistant: Google Gemini (OpenAI-compatible endpoint) ---
+      # This is what turns on real, ChatGPT-style answers in every AI feature
+      # (research assistant, landing-page badge, AI console).
+      - key: LLM_PROVIDER
+        value: "gemini"
+      - key: LLM_MODEL
+        value: "gemini-3.5-flash-lite"
+      - key: LLM_BASE_URL
+        value: "https://generativelanguage.googleapis.com/v1beta/openai"
+      - key: LLM_TIMEOUT_SECONDS
+        value: "60"
+      # SECRET — never stored in this file. Because of `sync: false`, Render
+      # prompts for the value when the Blueprint is applied; paste the Gemini
+      # API key there (Dashboard -> generx-ai -> Environment).
+      - key: LLM_API_KEY
+        sync: false

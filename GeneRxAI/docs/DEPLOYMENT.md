@@ -22,7 +22,8 @@ Configuration is entirely environment-driven (see `.env.example`); settings are 
 | `ML_ARTIFACT_DIR` | `ml/models/artifacts` | Where trained pipelines are stored |
 | `ML_MAX_SYNC_TRAINING_SECONDS` | `900` | Cap for synchronous training |
 | `OPENFDA_API_KEY` / `NCBI_API_KEY` | empty | Optional; raise provider rate limits |
-| `LLM_PROVIDER` | `none` | `openai` / `azure_openai` / `ollama` / `none` |
+| `LLM_PROVIDER` | `none` | `gemini` / `openai` / `azure_openai` / `ollama` / `none` |
+| `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL` / `LLM_TIMEOUT_SECONDS` | empty / `gemini-3.5-flash-lite` / Gemini OpenAI-compatible URL / `60` | LLM connection (any OpenAI-compatible endpoint works) |
 | `SESSION_COOKIE_AGE`, `MAX_UPLOAD_SIZE_MB`, `RATE_LIMIT_REQUESTS_PER_MINUTE` | 43200 / 20 / 120 | Security & limits |
 
 When `DJANGO_DEBUG=False` the settings automatically enable secure/HttpOnly cookies, HSTS,
