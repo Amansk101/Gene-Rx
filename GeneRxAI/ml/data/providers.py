@@ -19,6 +19,7 @@ record an explicit "source unavailable" state instead of inventing data.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from ..http_client import JsonHttpClient, ProviderError
@@ -271,6 +272,47 @@ class CPICProvider:
         return self._table("pair", limit=limit)
 
 
+#: A MEDLINE field tag, e.g. ``AB  - `` / ``TI  - `` — marks the end of a field.
+_MEDLINE_TAG = re.compile(r"^[A-Z]{2,4}\s*-")
+
+
+def _medline_field(record: str, tag: str) -> str:
+    """Return the (possibly multi-line) text of MEDLINE field ``tag``."""
+    parts: list[str] = []
+    capturing = False
+    for line in record.splitlines():
+        if line.startswith(tag):
+            capturing = True
+            parts.append(line[len(tag):].strip())
+        elif capturing:
+            if _MEDLINE_TAG.match(line):
+                break
+            parts.append(line.strip())
+    return " ".join(part for part in parts if part).strip()
+
+
+def _parse_medline_abstracts(text: str) -> dict[str, str]:
+    """Return ``{pmid: abstract}`` from a MEDLINE (``rettype=medline``) payload."""
+    records: dict[str, str] = {}
+    pmid: str | None = None
+    buffer: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("PMID- "):
+            if pmid:
+                abstract = _medline_field("\n".join(buffer), "AB  - ")
+                if abstract:
+                    records[pmid] = abstract
+            pmid = line[6:].strip()
+            buffer = []
+        else:
+            buffer.append(line)
+    if pmid:
+        abstract = _medline_field("\n".join(buffer), "AB  - ")
+        if abstract:
+            records[pmid] = abstract
+    return records
+
+
 class PubMedProvider:
     """Literature retrieval through NCBI E-utilities."""
 
@@ -323,35 +365,29 @@ class PubMedProvider:
         return rows
 
     def abstracts(self, pmids: list[str]) -> dict[str, str]:
-        """Fetch abstracts (used to build the RAG evidence corpus)."""
+        """Fetch the abstract text for each PMID (used by the RAG evidence corpus).
+
+        Requests MEDLINE format: its ``AB  - `` field carries the abstract and
+        its ``PMID- `` marker is what the parser below understands.  (The
+        ``rettype=abstract`` text format requested previously uses a ``PMID:``
+        marker that never matched, so this method always returned an empty
+        mapping.)
+        """
         if not pmids:
             return {}
         import urllib.parse
-
-        params = self._params(db="pubmed", id=",".join(pmids), retmode="text", rettype="abstract")
-        url = f"{self.base_url}/efetch.fcgi?{urllib.parse.urlencode(params)}"
-        request = JsonHttpClient("PubMed", timeout=45)
-        # efetch returns text, not JSON — request it directly.
         import urllib.request
 
-        req = urllib.request.Request(url, headers={"User-Agent": "GeneRxAI/1.0"})
-        try:
-            with urllib.request.urlopen(req, timeout=request.timeout) as response:
-                text = response.read().decode("utf-8", "replace")
-        except Exception as exc:  # noqa: BLE001
-            raise ProviderError(self.name, f"Abstract retrieval failed: {exc}") from exc
+        params = self._params(db="pubmed", id=",".join(pmids), retmode="text", rettype="medline")
+        url = f"{self.base_url}/efetch.fcgi?{urllib.parse.urlencode(params)}"
 
-        chunks: dict[str, str] = {}
-        current_id: str | None = None
-        buffer: list[str] = []
-        for line in text.splitlines():
-            if line.startswith("PMID- "):
-                if current_id:
-                    chunks[current_id] = "\n".join(buffer).strip()
-                current_id = line.replace("PMID- ", "").strip()
-                buffer = []
-            else:
-                buffer.append(line)
-        if current_id:
-            chunks[current_id] = "\n".join(buffer).strip()
-        return chunks
+        last_error: Exception | None = None
+        for _ in range(2):  # NCBI intermittently answers 400/429; one retry is enough
+            try:
+                request = urllib.request.Request(url, headers={"User-Agent": "GeneRxAI/1.0"})
+                with urllib.request.urlopen(request, timeout=45) as response:
+                    text = response.read().decode("utf-8", "replace")
+                return _parse_medline_abstracts(text)
+            except Exception as exc:  # noqa: BLE001 - surface as a provider failure
+                last_error = exc
+        raise ProviderError(self.name, f"Abstract retrieval failed: {last_error}")

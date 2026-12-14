@@ -10,12 +10,9 @@ from __future__ import annotations
 
 import logging
 import re
-import urllib.parse
-import urllib.request
 from datetime import datetime, timezone
 
 from ..data.providers import PubMedProvider
-from ..http_client import ProviderError
 
 logger = logging.getLogger("generx.ml.rag.corpus")
 
@@ -63,68 +60,36 @@ def _provider() -> PubMedProvider:
     return PubMedProvider(**kwargs)
 
 
-_FIELD_LABEL = re.compile(r"^[A-Z]{2,4}\s*-")
+#: Filler words that make a natural-language question return nothing from
+#: PubMed's relevance search (``"What is the mechanism of action of statins?"``
+#: yields zero ids, while ``"mechanism action statins"`` returns records).
+_QUERY_STOPWORDS = {
+    "what", "is", "are", "was", "were", "the", "a", "an", "of", "in", "on",
+    "to", "for", "how", "does", "do", "did", "why", "when", "where", "which",
+    "who", "whom", "whose", "and", "or", "but", "with", "without", "by", "be",
+    "been", "being", "can", "could", "should", "would", "will", "shall", "may",
+    "might", "must", "it", "its", "that", "this", "these", "those", "there",
+    "here", "about", "into", "than", "then", "so", "such", "as", "at", "from",
+    "explain", "tell", "me", "give", "please", "between", "relation",
+    "relationship", "role", "use", "used", "using", "vs", "versus",
+}
+
+#: A biomedical token: letters/digits/hyphens (``CYP2D6``, ``BRCA1``, ``IL-6``).
+_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-]*")
 
 
-def _extract_abstract(record: str) -> str:
-    """Pull the ``AB`` field text out of a MEDLINE record."""
-    parts: list[str] = []
-    capturing = False
-    for line in record.splitlines():
-        if line.startswith("AB  - "):
-            capturing = True
-            parts.append(line[6:].strip())
-        elif capturing:
-            if _FIELD_LABEL.match(line):
-                break
-            parts.append(line.strip())
-    return " ".join(part for part in parts if part).strip()
+def _simplify_query(query: str) -> str:
+    """Reduce a natural-language question to PubMed-friendly keywords.
 
-
-def _fetch_medline_abstracts(provider: PubMedProvider, pmids: list[str]) -> dict[str, str]:
-    """Fallback abstract fetch in MEDLINE format, keyed by PMID.
-
-    ``PubMedProvider.abstracts`` requests NCBI's abstract-text format, whose
-    ``PMID:`` marker does not match the MEDLINE ``PMID- `` convention the
-    provider parses; this mirrors the provider's own request against the same
-    endpoint/credentials but with ``rettype=medline`` so real abstracts are
-    still returned.  Raises :class:`ProviderError` if the endpoint is down.
+    Stopwords and punctuation are stripped while alphanumeric biomedical tokens
+    are preserved.  If every token is a stopword the original tokens are used so
+    the search still runs instead of silently returning nothing.
     """
-    if not pmids:
-        return {}
-    params: dict = {
-        "db": "pubmed",
-        "id": ",".join(pmids),
-        "retmode": "text",
-        "rettype": "medline",
-        "tool": "GeneRxAI",
-    }
-    if provider.api_key:
-        params["api_key"] = provider.api_key
-    if provider.email:
-        params["email"] = provider.email
-    url = f"{provider.base_url}/efetch.fcgi?{urllib.parse.urlencode(params)}"
-    request = urllib.request.Request(url, headers={"User-Agent": "GeneRxAI/1.0"})
-    try:
-        with urllib.request.urlopen(request, timeout=45) as response:
-            text = response.read().decode("utf-8", "replace")
-    except Exception as exc:  # noqa: BLE001 - surface as a provider failure
-        raise ProviderError("PubMed", f"Abstract retrieval failed: {exc}") from exc
-
-    abstracts: dict[str, str] = {}
-    current: str | None = None
-    buffer: list[str] = []
-    for line in text.splitlines():
-        if line.startswith("PMID- "):
-            if current:
-                abstracts[current] = _extract_abstract("\n".join(buffer))
-            current = line.replace("PMID- ", "").strip()
-            buffer = []
-        else:
-            buffer.append(line)
-    if current:
-        abstracts[current] = _extract_abstract("\n".join(buffer))
-    return abstracts
+    tokens = _TOKEN_RE.findall(query or "")
+    keywords = [t for t in tokens if t.lower() not in _QUERY_STOPWORDS and len(t) > 1]
+    if not keywords:
+        keywords = [t for t in tokens if len(t) > 1]
+    return " ".join(keywords)
 
 
 def fetch_documents(query: str, *, max_results: int = 12) -> list[dict]:
@@ -135,7 +100,9 @@ def fetch_documents(query: str, *, max_results: int = 12) -> list[dict]:
     ground an answer on).  Any PubMed failure propagates as
     :class:`ProviderError` — the caller decides how to degrade.
     """
-    term = (query or "").strip()
+    term = _simplify_query(query)
+    if not term:
+        term = (query or "").strip()
     if not term:
         return []
     provider = _provider()
@@ -148,14 +115,6 @@ def fetch_documents(query: str, *, max_results: int = 12) -> list[dict]:
         pmid: (text or "").strip()
         for pmid, text in (provider.abstracts(pmids) or {}).items()
     }
-    missing = [pmid for pmid in pmids if not abstracts.get(pmid)]
-    if missing:
-        try:
-            for pmid, text in _fetch_medline_abstracts(provider, missing).items():
-                if text:
-                    abstracts.setdefault(pmid, text)
-        except ProviderError as exc:  # keep whatever the provider already returned
-            logger.warning("MEDLINE abstract fallback failed: %s", exc)
 
     documents: list[dict] = []
     for pmid in pmids:
