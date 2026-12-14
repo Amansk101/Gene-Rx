@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Adverse reactions{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-broadcast"></i> Pharmacovigilance</span>
+    <h1>Adverse reaction analyzer</h1>
+    <p>Review spontaneous-reporting counts, signalling criteria and reporting disproportionality (PRR / ROR) for a single drug — all reproduced from imported records.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'drugs:list' %}"><i class="bi bi-capsule"></i> Browse compounds</a>
+    <a class="btn btn-ghost" href="{% url 'interactions:checker' %}"><i class="bi bi-shuffle"></i> Interaction checker</a>
+    <a class="btn btn-ghost" href="{% url 'reports:list' %}"><i class="bi bi-file-earmark-pdf"></i> Reports</a>
+  </div>
+</div>
+
+<div class="alert alert-warning mb-16">
+  <i class="bi bi-shield-exclamation"></i>
+  <div class="alert__body">
+    <strong>Pharmacovigilance — reporting patterns only, not causation.</strong>
+    Counts are numbers of <em>spontaneous reports</em>, not incidence or patient risk. PRR / ROR
+    describe reporting disproportionality and never show that a drug caused an event. All values are
+    reproduced from imported records; the model signal, where shown, is an estimate and not a
+    measured frequency.
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-search"></i> Find a drug</h3></div>
+  <div class="card__body">
+    <form method="get" action="{% url 'adverse_reactions:analyzer' %}" class="form-row items-center">
+      <div class="flex-1">
+        <input class="form-control" type="search" name="q" value="{{ q }}"
+               placeholder="Search drug name or generic name…" aria-label="Search drugs">
+      </div>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Search</button>
+      {% if q %}<a class="btn btn-ghost" href="{% url 'adverse_reactions:analyzer' %}"><i class="bi bi-x-lg"></i> Clear</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+{% if selected and analysis %}
+  <div class="page-head">
+    <div class="page-head__text">
+      <span class="eyebrow"><i class="bi bi-capsule"></i> Analysing</span>
+      <h1>{{ selected.name }}</h1>
+      <p>{{ selected.generic_name|default:"Drug record" }}</p>
+    </div>
+    <div class="page-head__actions">
+      <a class="btn btn-primary" href="{% url 'reports:module_report' %}?kind=adverse_reaction&amp;pk={{ selected.pk }}"><i class="bi bi-file-earmark-pdf"></i> Download report</a>
+      <a class="btn" href="{% url 'drugs:detail' selected.pk %}"><i class="bi bi-capsule"></i> Drug record</a>
+      <a class="btn btn-ghost" href="{% url 'adverse_reactions:analyzer' %}"><i class="bi bi-arrow-left"></i> New search</a>
+    </div>
+  </div>
+
+  {% if analysis.warnings %}
+    <div class="alert alert-info mb-16">
+      <i class="bi bi-info-circle"></i>
+      <div class="alert__body">
+        <strong>Interpretation notes:</strong>
+        <ul class="mb-0">
+          {% for warning in analysis.warnings %}<li class="small">{{ warning }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="grid grid-4 mb-16">
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi bi-exclamation-diamond"></i></span>
+      <div class="kpi__label">Reaction rows</div>
+      <div class="kpi__value">{{ analysis.summary.total_reactions|intcomma }}</div>
+      <div class="kpi__meta">distinct reaction / source rows</div>
+    </div>
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi bi-broadcast"></i></span>
+      <div class="kpi__label">Signals</div>
+      <div class="kpi__value">{{ analysis.summary.signal_count|intcomma }}</div>
+      <div class="kpi__meta">meet disproportionality criteria</div>
+    </div>
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi bi-clipboard-data"></i></span>
+      <div class="kpi__label">Total reports</div>
+      <div class="kpi__value">{{ analysis.summary.total_reports|intcomma }}</div>
+      <div class="kpi__meta">sum of report counts</div>
+    </div>
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi bi-graph-up"></i></span>
+      <div class="kpi__label">Max PRR / ROR</div>
+      <div class="kpi__value">{% if analysis.summary.max_prr %}{{ analysis.summary.max_prr|floatformat:2 }}{% else %}—{% endif %}</div>
+      <div class="kpi__meta">{% if analysis.summary.max_ror %}ROR {{ analysis.summary.max_ror|floatformat:2 }}{% else %}no PRR recorded{% endif %}</div>
+    </div>
+  </div>
+
+  {% if selected.pubchem_cid %}
+    <div class="card mb-16">
+      <div class="card__head">
+        <h3><i class="bi bi-box"></i> Molecular structure</h3>
+        <div class="card__spacer"></div>
+        <span class="small dim">{{ selected.name }} · CID {{ selected.pubchem_cid }}</span>
+      </div>
+      <div class="card__body">
+        <div data-generx-viewer="molecule"
+             data-src="https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{{ selected.pubchem_cid }}/SDF?record_type=3d"
+             data-format="sdf"
+             data-style="stick"
+             data-height="320px"
+             data-caption="PubChem CID {{ selected.pubchem_cid }} · 3D conformer"
+             data-title="Three-dimensional structure of {{ selected.name }}"
+             data-legend="Carbon:#909090,Hydrogen:#f8fafc,Oxygen:#ff3b30,Nitrogen:#3b6bff"
+             data-fallback="PubChem did not return a 3D conformer for this compound."></div>
+        <p class="tiny dim mt-10 mb-0">Reference structure retrieved live from PubChem — it carries no adverse-event meaning.</p>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="grid grid-2 mb-16">
+    <div class="card">
+      <div class="card__head"><h3><i class="bi bi-pie-chart"></i> Reports by reaction category</h3></div>
+      <div class="card__body">
+        {% if analysis.summary.total_reactions %}
+          <div class="chart-box"><canvas id="chart-adr-categories" data-chart-url="{% url 'adverse_reactions:api_analyze' %}?drug={{ selected.pk }}&chart=1"></canvas></div>
+        {% else %}
+          <div class="empty">
+            <i class="bi bi-pie-chart"></i>
+            <h3>No chart data</h3>
+            <p class="small">No reaction records are imported for this drug yet.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head"><h3><i class="bi bi-list-check"></i> Top categories</h3></div>
+      <div class="card__body p-0">
+        {% if analysis.summary.top_categories %}
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Category</th><th class="num">Rows</th><th class="num">Reports</th><th class="num">Signals</th></tr></thead>
+              <tbody>
+                {% for category in analysis.summary.top_categories %}
+                  <tr>
+                    <td>{{ category.label }}</td>
+                    <td class="num">{{ category.count|intcomma }}</td>
+                    <td class="num">{{ category.report_count|intcomma }}</td>
+                    <td class="num">{{ category.signal_count|intcomma }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="empty">
+            <i class="bi bi-list-check"></i>
+            <h3>No categories</h3>
+            <p class="small">Import reaction data to populate the category breakdown.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if analysis.model_signal %}
+    <div class="card mb-16">
+      <div class="card__head">
+        <h3><i class="bi bi-cpu"></i> Model signal</h3>
+        <div class="card__spacer"></div>
+        <span class="badge badge-violet">{{ analysis.model_signal.label }}</span>
+      </div>
+      <div class="card__body">
+        {% if analysis.model_signal.version %}
+          <div class="small dim mb-8">Model {{ analysis.model_signal.version }} · {{ analysis.model_signal.algorithm }}</div>
+        {% endif %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Reaction category</th><th class="num">Estimated reporting-signal likelihood</th></tr></thead>
+            <tbody>
+              {% for estimate in analysis.model_signal.estimates %}
+                <tr>
+                  <td>{{ estimate.label }}</td>
+                  <td>
+                    <div class="score-bar">
+                      <div class="score-bar__track"><div class="score-bar__fill score-bar__fill--amber" style="width:{% widthratio estimate.probability 1 100 %}%"></div></div>
+                      <span class="score-bar__value">{% widthratio estimate.probability 1 100 %}%</span>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if analysis.model_signal.score_interpretation %}
+          <div class="tiny dim mt-8">{{ analysis.model_signal.score_interpretation }}</div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-exclamation-diamond"></i> Reactions</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-muted">{{ analysis.summary.total_reactions|intcomma }} row{{ analysis.summary.total_reactions|pluralize }}</span>
+    </div>
+    <div class="card__body p-0">
+      {% if analysis.reactions %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Reaction term</th>
+                <th>Category</th>
+                <th>Source</th>
+                <th class="num">Reports</th>
+                <th class="num">Serious</th>
+                <th class="num">Frequency</th>
+                <th class="num">PRR</th>
+                <th class="num">ROR</th>
+                <th>Signal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for reaction in analysis.reactions %}
+                <tr>
+                  <td>{{ reaction.reaction_term }}</td>
+                  <td><span class="badge badge-muted">{{ reaction.reaction_category_display }}</span></td>
+                  <td class="tiny">
+                    {% if reaction.source_url %}<a href="{{ reaction.source_url }}" target="_blank" rel="noopener">{{ reaction.source_type_display }}</a>{% else %}<span class="dim">{{ reaction.source_type_display }}</span>{% endif %}
+                  </td>
+                  <td class="num">{{ reaction.report_count|intcomma }}</td>
+                  <td class="num">{{ reaction.serious_count|intcomma }}</td>
+                  <td class="num">{% if reaction.frequency is not None %}{{ reaction.frequency|floatformat:2 }}%{% else %}—{% endif %}</td>
+                  <td class="num">{% if reaction.prr is not None %}{{ reaction.prr|floatformat:2 }}{% else %}—{% endif %}</td>
+                  <td class="num">{% if reaction.ror is not None %}{{ reaction.ror|floatformat:2 }}{% else %}—{% endif %}</td>
+                  <td>
+                    {% if reaction.is_signal %}
+                      <span class="badge badge-warn">Signal</span>
+                    {% else %}
+                      <span class="badge badge-muted">No</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-exclamation-diamond"></i>
+          <h3>No reaction records</h3>
+          <p class="small">Adverse event counts have not been imported for this drug. Import a pharmacovigilance source first:</p>
+          <p class="small mono">{{ import_hint }}</p>
+          <a class="btn btn-primary" href="{% url 'datasets:list' %}"><i class="bi bi-cloud-arrow-up"></i> Import a dataset</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if analysis.method_note %}
+    <div class="disclaimer">{{ analysis.method_note }}</div>
+  {% endif %}
+
+{% else %}
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-capsule"></i> {% if q %}Search results{% else %}Drugs with reaction reports{% endif %}</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-muted">{{ page_obj.paginator.count|intcomma }}</span>
+    </div>
+    <div class="card__body p-0">
+      {% if candidates %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Drug</th><th>Type</th><th class="num">Reaction rows</th><th class="text-right">Analyse</th></tr></thead>
+            <tbody>
+              {% for drug in candidates %}
+                <tr>
+                  <td>
+                    <a href="{% url 'adverse_reactions:analyzer' %}?drug={{ drug.pk }}">{{ drug.name }}</a>
+                    {% if drug.generic_name %}<div class="tiny dim">{{ drug.generic_name }}</div>{% endif %}
+                  </td>
+                  <td><span class="badge badge-muted">{{ drug.get_drug_type_display }}</span></td>
+                  <td class="num">{{ drug.reaction_count|intcomma }}</td>
+                  <td class="text-right"><a class="btn btn-sm" href="{% url 'adverse_reactions:analyzer' %}?drug={{ drug.pk }}">Analyse</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-exclamation-diamond"></i>
+          <h3>No adverse-reaction data</h3>
+          {% if q %}
+            <p class="small">No drugs match “{{ q }}”.</p>
+            <a class="btn" href="{% url 'adverse_reactions:analyzer' %}"><i class="bi bi-x-lg"></i> Reset search</a>
+          {% else %}
+            <p class="small">No drugs with reaction records are imported yet. Import a pharmacovigilance source (FAERS / OpenFDA) first:</p>
+            <p class="small mono">{{ import_hint }}</p>
+            <a class="btn btn-primary" href="{% url 'datasets:list' %}"><i class="bi bi-cloud-arrow-up"></i> Import a dataset</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <div class="card__foot flex items-center justify-between">
+        <span class="small dim">Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count|intcomma }}</span>
+        <div class="flex gap-8">
+          {% if page_obj.has_previous %}
+            <a class="btn btn-sm" href="?q={{ q }}&amp;page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i> Prev</a>
+          {% endif %}
+          <span class="btn btn-sm disabled">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+          {% if page_obj.has_next %}
+            <a class="btn btn-sm" href="?q={{ q }}&amp;page={{ page_obj.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% endblock %}

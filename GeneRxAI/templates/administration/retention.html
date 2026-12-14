@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Data retention{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-hourglass-split"></i> Administration</span>
+    <h1>Data retention</h1>
+    <p>How long the platform keeps personal and research data, and whether expired records are purged automatically.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'administration:audit_log' %}"><i class="bi bi-journal-text"></i> Audit log</a>
+    <a class="btn btn-ghost" href="{% url 'administration:config' %}"><i class="bi bi-sliders"></i> Configuration</a>
+  </div>
+</div>
+
+<div class="disclaimer mb-16">
+  <strong>Privacy by design.</strong>
+  Retention windows bound how long the platform keeps personal and research data. When a window elapses
+  and automatic purge is enabled, expired records are removed during scheduled maintenance. Audit logs
+  keep their own window so that access to sensitive genomic data remains accountable over time.
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-hourglass-split"></i> Retention policies</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ policies|length }} polic{{ policies|length|pluralize:"y,ies" }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if policies %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Entity</th><th class="num">Retention (days)</th><th>Auto purge</th><th>Notes</th><th>Update</th></tr>
+          </thead>
+          <tbody>
+            {% for p in policies %}
+              <tr>
+                <td class="nowrap">{{ p.get_entity_display }}</td>
+                <td class="num">{{ p.retention_days }}</td>
+                <td>
+                  {% if p.auto_purge %}<span class="badge badge-warn">On</span>
+                  {% else %}<span class="badge badge-muted">Off</span>{% endif %}
+                </td>
+                <td class="small muted">{{ p.notes|default:"—" }}</td>
+                <td>
+                  <form method="post" action="{% url 'administration:retention' %}" class="flex flex-wrap items-center gap-8">
+                    {% csrf_token %}
+                    <input type="hidden" name="policy_id" value="{{ p.pk }}">
+                    <input class="form-control" type="number" min="0" name="retention_days" value="{{ p.retention_days }}" style="max-width:120px" aria-label="Retention days for {{ p.get_entity_display }}">
+                    <label class="form-check"><input type="checkbox" name="auto_purge" {% if p.auto_purge %}checked{% endif %}> Auto purge</label>
+                    <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-save"></i> Save</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-hourglass"></i>
+        <h3>No retention policies</h3>
+        <p>No retention windows have been defined yet. Policies are seeded with the platform so that data is bounded by default.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

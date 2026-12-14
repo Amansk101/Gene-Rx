@@ -1,0 +1,78 @@
+# ---------------------------------------------------------------------------
+# GeneRx AI — local/production stack: web + PostgreSQL + Redis + Celery worker.
+#
+#   docker compose up --build
+#   docker compose exec web python manage.py migrate
+#   docker compose exec web python manage.py register_sources
+#   docker compose exec web python manage.py import_biomedical_data --source all
+#   docker compose exec web python -m ml.training.train_drug_repurposing
+#
+# Copy .env.example to .env first and fill in DJANGO_SECRET_KEY.
+# ---------------------------------------------------------------------------
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-generx}
+      POSTGRES_USER: ${POSTGRES_USER:-generx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-generx}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-generx}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_ENGINE: postgres
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CELERY_TASK_ALWAYS_EAGER: "False"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ml_artifacts:/app/ml/models/artifacts
+      - media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: celery -A config worker -l info
+    env_file: .env
+    environment:
+      DATABASE_ENGINE: postgres
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CELERY_TASK_ALWAYS_EAGER: "False"
+    volumes:
+      - ml_artifacts:/app/ml/models/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  ml_artifacts:
+  media_data:

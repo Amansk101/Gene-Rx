@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Users{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-people"></i> Administration</span>
+    <h1>Users &amp; roles</h1>
+    <p>Every account on the platform with its role, email verification and activation state. Changes are recorded in the audit log.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'administration:audit_log' %}"><i class="bi bi-journal-text"></i> Audit log</a>
+    <a class="btn btn-ghost" href="{% url 'administration:config' %}"><i class="bi bi-sliders"></i> Configuration</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__body">
+    <form method="get" action="{% url 'administration:users' %}" class="form-row">
+      <div class="form-group mb-0">
+        <label class="form-label" for="q">Search</label>
+        <input class="form-control" type="search" id="q" name="q" value="{{ q }}" placeholder="username, email or name">
+      </div>
+      <div class="form-group mb-0">
+        <label class="form-label" for="role">Role</label>
+        <select class="form-select" id="role" name="role">
+          <option value="">All roles</option>
+          {% for value, label in roles %}
+            <option value="{{ value }}" {% if role == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group mb-0">
+        <label class="form-label" for="users-filter-submit">&nbsp;</label>
+        <button class="btn btn-primary" id="users-filter-submit" type="submit"><i class="bi bi-funnel"></i> Filter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-people"></i> Accounts</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ page_obj.paginator.count|intcomma }} account{{ page_obj.paginator.count|pluralize }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if page_obj.object_list %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>User</th><th>Email</th><th>Role</th><th class="num">Caps</th>
+              <th>Verified</th><th>Active</th><th>Joined</th><th>Last login</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in page_obj.object_list %}
+              <tr>
+                <td class="nowrap">
+                  {{ u.username }}
+                  {% if u.pk == request.user.pk %}<span class="badge badge-teal">you</span>{% endif %}
+                </td>
+                <td class="small">{{ u.email }}</td>
+                <td><span class="badge badge-info">{{ u.get_role_display }}</span></td>
+                <td class="num">{{ u.capabilities|length }}</td>
+                <td>
+                  {% if u.is_email_verified %}<span class="badge badge-ok">Verified</span>
+                  {% else %}<span class="badge badge-warn">Unverified</span>{% endif %}
+                </td>
+                <td>
+                  {% if u.is_active %}<span class="badge badge-ok">Active</span>
+                  {% else %}<span class="badge badge-muted">Inactive</span>{% endif %}
+                </td>
+                <td class="tiny muted nowrap">{{ u.date_joined|date:"Y-m-d" }}</td>
+                <td class="tiny muted nowrap">{{ u.last_login|date:"Y-m-d H:i"|default:"—" }}</td>
+                <td>
+                  <div class="flex flex-col gap-8">
+                    <form method="post" action="{% url 'administration:users' %}?action=set_role" class="flex items-center gap-8">
+                      {% csrf_token %}
+                      <input type="hidden" name="user_id" value="{{ u.pk }}">
+                      <select class="form-select filter-aside" name="role" aria-label="Role for {{ u.username }}">
+                        {% for value, label in roles %}
+                          <option value="{{ value }}" {% if u.role == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                      </select>
+                      <button class="btn btn-sm" type="submit" title="Set role"><i class="bi bi-check2"></i></button>
+                    </form>
+                    <div class="flex flex-wrap items-center gap-8">
+                      <form method="post" action="{% url 'administration:users' %}?action=toggle_active">
+                        {% csrf_token %}
+                        <input type="hidden" name="user_id" value="{{ u.pk }}">
+                        <button class="btn btn-sm {% if u.is_active %}btn-danger{% else %}btn-ghost{% endif %}" type="submit">
+                          {% if u.is_active %}<i class="bi bi-person-x"></i> Deactivate{% else %}<i class="bi bi-person-check"></i> Activate{% endif %}
+                        </button>
+                      </form>
+                      <form method="post" action="{% url 'administration:users' %}?action=toggle_verified">
+                        {% csrf_token %}
+                        <input type="hidden" name="user_id" value="{{ u.pk }}">
+                        <button class="btn btn-sm btn-ghost" type="submit">
+                          <i class="bi bi-patch-check"></i> {% if u.is_email_verified %}Unverify{% else %}Verify{% endif %}
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-people"></i>
+        <h3>No users found</h3>
+        <p>No account matches the current search text and role filter.</p>
+        <a class="btn btn-sm btn-ghost" href="{% url 'administration:users' %}"><i class="bi bi-arrow-counterclockwise"></i> Clear filters</a>
+      </div>
+    {% endif %}
+  </div>
+  <div class="card__foot flex justify-between items-center">
+    <span class="small muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <div class="flex items-center gap-8">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-sm btn-ghost" href="?q={{ q }}&amp;role={{ role }}&amp;page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i> Previous</a>
+      {% endif %}
+      {% if page_obj.has_next %}
+        <a class="btn btn-sm btn-ghost" href="?q={{ q }}&amp;role={{ role }}&amp;page={{ page_obj.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

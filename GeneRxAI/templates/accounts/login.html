@@ -1,0 +1,55 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Sign in{% endblock %}
+
+{% block aside %}
+  <div class="eyebrow"><i class="bi bi-dna"></i> GeneRx AI</div>
+  <h1 class="auth-shell__title">Discover. Predict.<br>Explain. Personalize.</h1>
+  <p class="muted auth-shell__lead">
+    An AI-driven drug repurposing and personalized pharmacogenomics research platform.
+    Trained on real public biomedical data — every score is transparent and explainable.
+  </p>
+  <div class="steps mt-24">
+    <div class="step"><span class="step__num"></span><div><strong>Drug repurposing</strong><p class="small muted mb-0">Rank candidate drugs for a disease from target and pathway evidence.</p></div></div>
+    <div class="step"><span class="step__num"></span><div><strong>Pharmacogenomics</strong><p class="small muted mb-0">Assess CPIC-level gene–drug guidance against a genetic profile.</p></div></div>
+    <div class="step"><span class="step__num"></span><div><strong>Explainable AI</strong><p class="small muted mb-0">SHAP and permutation explanations for every prediction.</p></div></div>
+  </div>
+{% endblock %}
+
+{% block back_href %}{% url 'core:landing' %}{% endblock %}
+{% block back_label %}Back to site{% endblock %}
+
+{% block card %}
+  <h2>Sign in to GeneRx AI</h2>
+  <p class="muted small">Access drug repurposing, pharmacogenomics and explainable-AI tools.</p>
+
+  <form method="post" novalidate class="mt-16">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger"><i class="bi bi-exclamation-octagon"></i><div class="alert__body">
+        {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+      </div></div>
+    {% endif %}
+    <div class="form-group">
+      <label class="form-label" for="{{ form.identifier.id_for_label }}">{{ form.identifier.label }} <span class="req">*</span></label>
+      {{ form.identifier }}
+      {% for error in form.identifier.errors %}<div class="form-error">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }} <span class="req">*</span></label>
+      <div class="password-field">
+        {{ form.password }}
+        <button class="password-field__toggle" type="button" data-password-toggle="{{ form.password.id_for_label }}" aria-label="Show password">
+          <i class="bi bi-eye"></i>
+        </button>
+      </div>
+      {% for error in form.password.errors %}<div class="form-error">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="flex justify-between items-center mb-16">
+      <label class="form-check">{{ form.remember_me }} <span>Keep me signed in</span></label>
+      <a class="small" href="{% url 'accounts:password_reset' %}">Forgot password?</a>
+    </div>
+    <button class="btn btn-primary btn-block btn-lg" type="submit"><i class="bi bi-box-arrow-in-right"></i> Sign in</button>
+  </form>
+
+  <p class="mt-16 small muted">New to GeneRx AI? <a href="{% url 'accounts:register' %}">Create a research account</a></p>
+{% endblock %}

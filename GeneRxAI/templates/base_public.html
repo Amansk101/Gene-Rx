@@ -1,0 +1,85 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block meta_description %}GeneRx AI — AI-driven drug repurposing and personalized pharmacogenomics research platform.{% endblock %}">
+  <title>{% block title %}GeneRx AI{% endblock %} · GeneRx AI</title>
+  <link rel="icon" href="{% static 'images/logo.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'css/generx.css' %}" rel="stylesheet">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+<div class="dna-bg" data-dna-bg aria-hidden="true"></div>
+<div class="public-shell">
+<nav class="public-nav no-print">
+  <div class="public-nav__inner">
+    <a href="{% url 'core:landing' %}" class="public-nav__brand">
+      <img src="{% static 'images/logo.svg' %}" alt="GeneRx AI" width="34" height="34">
+      <span class="public-nav__brandtext">
+        <strong>GeneRx AI</strong>
+        <span class="public-nav__tagline">Discover · Predict · Explain</span>
+      </span>
+    </a>
+
+    <nav class="public-nav__links" id="public-nav-links" aria-label="Primary">
+      <a href="{% url 'core:landing' %}">Home</a>
+      <a href="{% url 'core:landing' %}#repurposing">Drug Repurposing</a>
+      <a href="{% url 'core:landing' %}#pharmacogenomics">Pharmacogenomics</a>
+      <a class="public-nav__opt" href="{% url 'core:landing' %}#about">About</a>
+      <a class="public-nav__opt" href="{% url 'core:landing' %}#molecular-lab">Molecular Lab</a>
+      <a class="public-nav__deep" href="{% url 'core:landing' %}#capabilities">Capabilities</a>
+      <a class="public-nav__deep" href="{% url 'core:landing' %}#assistant">AI Assistant</a>
+      <a class="public-nav__deep" href="{% url 'core:landing' %}#data-sources">Data Sources</a>
+      <a class="public-nav__deep" href="{% url 'core:landing' %}#privacy">Responsible AI</a>
+    </nav>
+
+    <div class="public-nav__actions">
+      <div class="dropdown public-nav__more">
+        <button type="button" class="btn btn-ghost btn-sm" data-more-toggle aria-haspopup="true" aria-expanded="false">
+          More <i class="bi bi-chevron-down"></i>
+        </button>
+        <div class="dropdown__menu">
+          <a class="dropdown__item public-nav__more-opt" href="{% url 'core:landing' %}#about"><i class="bi bi-info-circle"></i> About</a>
+          <a class="dropdown__item public-nav__more-opt" href="{% url 'core:landing' %}#molecular-lab"><i class="bi bi-box"></i> Molecular Lab</a>
+          <a class="dropdown__item" href="{% url 'core:landing' %}#capabilities"><i class="bi bi-grid-1x2"></i> Capabilities</a>
+          <a class="dropdown__item" href="{% url 'core:landing' %}#assistant"><i class="bi bi-chat-square-text"></i> AI Assistant</a>
+          <a class="dropdown__item" href="{% url 'core:landing' %}#data-sources"><i class="bi bi-database"></i> Data Sources</a>
+          <a class="dropdown__item" href="{% url 'core:landing' %}#privacy"><i class="bi bi-shield-check"></i> Responsible AI</a>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" data-theme-toggle aria-label="Toggle colour theme">
+        <i class="bi bi-moon-stars" data-theme-icon></i>
+      </button>
+      {% if request.user.is_authenticated %}
+        <a class="btn btn-sm btn-primary" href="{% url 'dashboard:home' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+      {% else %}
+        <a class="btn btn-sm" href="{% url 'accounts:login' %}">Sign In</a>
+        <a class="btn btn-sm btn-primary" href="{% url 'accounts:register' %}">Create Account</a>
+      {% endif %}
+      <button class="btn btn-ghost btn-sm public-nav__toggle" data-nav-toggle aria-label="Open menu" aria-expanded="false" aria-controls="public-nav-links">
+        <i class="bi bi-list"></i>
+      </button>
+    </div>
+  </div>
+</nav>
+
+{% if messages %}
+  <div class="section__inner mt-16">
+    {% include "partials/messages.html" %}
+  </div>
+{% endif %}
+
+{% block content %}{% endblock %}
+
+</div>
+
+<script src="{% static 'js/generx.js' %}" defer></script>
+<script src="{% static 'js/generx-3d.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

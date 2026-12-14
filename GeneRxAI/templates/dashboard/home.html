@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Dashboard{% endblock %}
+{% block body_top %}<div class="dna-bg" data-dna-bg aria-hidden="true"></div>{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-grid-1x2"></i> Research dashboard</span>
+    <h1>Welcome back, {{ request.user.display_name }}</h1>
+    <p>Live platform index, model readiness and your most recent research activity — every figure is drawn from the database.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-primary" href="{% url 'ai_engine:repurposing' %}"><i class="bi bi-diagram-3"></i> New repurposing run</a>
+    <a class="btn" href="{% url 'datasets:list' %}"><i class="bi bi-cloud-arrow-up"></i> Import dataset</a>
+    <a class="btn btn-ghost" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Models</a>
+  </div>
+</div>
+
+<!-- ===================== PLATFORM INDEX ===================== -->
+<div class="flex items-center justify-between mb-12 flex-wrap gap-8">
+  <h2 class="m-0"><i class="bi bi-database text-accent"></i> Biomedical data</h2>
+  <span class="small muted">Records currently available in the platform</span>
+</div>
+<div class="grid grid-4 mb-24">
+  {% for kpi in kpis|slice:":8" %}
+    <a class="card kpi" href="{% url kpi.url %}">
+      <span class="kpi__icon"><i class="bi {{ kpi.icon }}"></i></span>
+      <div class="kpi__label">{{ kpi.label }}</div>
+      <div class="kpi__value">{{ kpi.value|intcomma }}</div>
+      <div class="kpi__meta">{{ kpi.meta }}</div>
+    </a>
+  {% endfor %}
+</div>
+
+<div class="flex items-center justify-between mb-12 flex-wrap gap-8">
+  <h2 class="m-0"><i class="bi bi-person-workspace text-accent"></i> Research operations</h2>
+  <span class="small muted">Scoped to your account</span>
+</div>
+<div class="grid grid-4 mb-24">
+  {% for kpi in kpis|slice:"8:12" %}
+    <a class="card kpi" href="{% url kpi.url %}">
+      <span class="kpi__icon"><i class="bi {{ kpi.icon }}"></i></span>
+      <div class="kpi__label">{{ kpi.label }}</div>
+      <div class="kpi__value">{{ kpi.value|intcomma }}</div>
+      <div class="kpi__meta">{{ kpi.meta }}</div>
+    </a>
+  {% endfor %}
+</div>
+
+<!-- ===================== READINESS ===================== -->
+<div class="card mb-24">
+  <div class="card__head">
+    <h3><i class="bi bi-clipboard2-check"></i> Data &amp; model readiness</h3>
+    <div class="card__spacer"></div>
+    <span class="badge {% if readiness_done == readiness_total %}badge-ok{% else %}badge-warn{% endif %}">{{ readiness_done }}/{{ readiness_total }}</span>
+  </div>
+  <div class="card__body">
+    <div class="flex justify-between items-center mb-8">
+      <span class="small muted">Setup checklist</span>
+      <span class="small"><strong>{{ readiness_done }}</strong> of {{ readiness_total }} complete</span>
+    </div>
+    <div class="progress mb-16"><span style="width:{% widthratio readiness_done readiness_total 100 %}%"></span></div>
+    <div class="grid grid-2">
+      {% for item in readiness %}
+        <div class="flex items-start gap-10">
+          <i class="bi {% if item.done %}bi-check-circle-fill{% else %}bi-circle{% endif %}" style="color:{% if item.done %}var(--green){% else %}var(--text-dim){% endif %};margin-top:2px"></i>
+          <div class="flex-1">
+            <div class="small">{% if item.done %}{{ item.label }}{% else %}<a href="{% url item.url %}">{{ item.label }}</a>{% endif %}</div>
+            {% if not item.done %}<div class="tiny dim">{{ item.hint }}</div>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- ===================== CHARTS (stacked, full-width) ===================== -->
+<div class="card mb-24">
+  <div class="card__head"><h3><i class="bi bi-pie-chart"></i> Datasets by source</h3></div>
+  <div class="card__body">
+    <div class="chart-box chart-box--lg chart-box--center"><canvas id="chart-sources" data-chart-url="{% url 'dashboard:api_records_by_source' %}"></canvas></div>
+  </div>
+</div>
+
+<div class="card mb-24">
+  <div class="card__head"><h3><i class="bi bi-bar-chart"></i> Imported records</h3></div>
+  <div class="card__body">
+    <div class="chart-box chart-box--lg"><canvas id="chart-records" data-chart-url="{% url 'dashboard:api_dataset_records' %}"></canvas></div>
+  </div>
+</div>
+
+<div class="card mb-24">
+  <div class="card__head">
+    <h3><i class="bi bi-cpu"></i> Active model performance</h3>
+    <div class="card__spacer"></div>
+    <span class="tiny dim">held-out test split</span>
+  </div>
+  <div class="card__body">
+    <div class="chart-box chart-box--lg chart-box--center"><canvas id="chart-models" data-chart-url="{% url 'dashboard:api_model_metrics' %}"></canvas></div>
+    {% if active_version %}
+      <div class="divider"></div>
+      <div class="small muted">Latest active: <strong>{{ active_version.model.name }}</strong> {{ active_version.version }} · {{ active_version.algorithm }} · {{ active_version.metric_summary }}</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-24">
+  <div class="card__head"><h3><i class="bi bi-activity"></i> My activity profile</h3></div>
+  <div class="card__body">
+    <div class="chart-box chart-box--lg chart-box--center"><canvas id="chart-activity" data-chart-url="{% url 'dashboard:api_activity' %}"></canvas></div>
+  </div>
+</div>
+
+<!-- ===================== RECENT RECORD TABLES ===================== -->
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-graph-up-arrow"></i> Recent analyses</h3>
+      <div class="card__spacer"></div>
+      <a class="btn btn-sm btn-ghost" href="{% url 'research:project_list' %}">Workspace <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="card__body p-0">
+      {% if recent_analyses %}
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Analysis</th><th>Type</th><th>Method</th><th class="num">When</th></tr></thead>
+          <tbody>
+          {% for a in recent_analyses %}
+            <tr>
+              <td><a href="{% url 'research:project_list' %}">{{ a.title|truncatechars:48 }}</a></td>
+              <td><span class="badge badge-info">{{ a.get_analysis_type_display }}</span></td>
+              <td class="tiny muted">{{ a.method_note|default:"—"|truncatechars:36 }}</td>
+              <td class="num tiny muted nowrap">{{ a.created_at|date:"M j, H:i" }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-graph-up"></i>
+          <h3>No analyses yet</h3>
+          <p>Run your first analysis from the Drug Repurposing module — results and evidence will appear here.</p>
+          <a class="btn btn-primary btn-sm" href="{% url 'ai_engine:repurposing' %}"><i class="bi bi-play"></i> Start an analysis</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-list-check"></i> Recent training jobs</h3>
+      <div class="card__spacer"></div>
+      <a class="btn btn-sm btn-ghost" href="{% url 'ai_engine:job_list' %}">All jobs <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="card__body p-0">
+      {% if recent_jobs %}
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Model</th><th>Status</th><th>Algorithm</th><th class="num">When</th></tr></thead>
+          <tbody>
+          {% for job in recent_jobs %}
+            <tr>
+              <td>{{ job.model.name }}</td>
+              <td><span class="badge {% if job.status == 'succeeded' %}badge-ok{% elif job.status == 'failed' %}badge-danger{% elif job.status == 'blocked' %}badge-warn{% else %}badge-muted{% endif %}">{{ job.get_status_display }}</span></td>
+              <td class="tiny muted">{{ job.produced_version.algorithm|default:"—" }}</td>
+              <td class="num tiny muted nowrap">{{ job.created_at|date:"M j, H:i" }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-cpu"></i>
+          <h3>No training jobs</h3>
+          <p>Models are trained from the AI Models console. Once a run completes, its evaluation metrics appear here.</p>
+          <a class="btn btn-sm" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Open AI Models</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

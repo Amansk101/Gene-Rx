@@ -1,0 +1,13 @@
+{% if messages %}
+  <div class="mb-16">
+    {% for message in messages %}
+      {% with tags=message.tags %}
+        <div class="alert alert-{% if 'success' in tags %}success{% elif 'error' in tags or 'danger' in tags %}danger{% elif 'warning' in tags %}warning{% else %}info{% endif %}" role="alert">
+          <i class="bi {% if 'success' in tags %}bi-check-circle{% elif 'error' in tags or 'danger' in tags %}bi-exclamation-octagon{% elif 'warning' in tags %}bi-exclamation-triangle{% else %}bi-info-circle{% endif %}"></i>
+          <div class="alert__body">{{ message }}</div>
+          <button type="button" class="alert__close" aria-label="Dismiss">&times;</button>
+        </div>
+      {% endwith %}
+    {% endfor %}
+  </div>
+{% endif %}

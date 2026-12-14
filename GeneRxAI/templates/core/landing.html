@@ -1,0 +1,491 @@
+{% extends "base_public.html" %}
+{% load static humanize %}
+
+{% block title %}AI-Driven Drug Repurposing &amp; Personalized Pharmacogenomics{% endblock %}
+{% block meta_description %}GeneRx AI is an AI/ML research platform for drug repurposing, pharmacogenomic variant interpretation, drug interaction analysis and explainable biomedical prediction.{% endblock %}
+
+{% block content %}
+<div class="landing">
+<!-- ============================ HERO ============================ -->
+<section class="hero">
+  <div class="hero__inner">
+
+    <!-- LEFT · live scientific intelligence panel -->
+    <aside class="hero__panel hero__panel--left" aria-label="Live catalogue">
+      <div class="hero-panel">
+        <div class="hero-panel__head">
+          <i class="bi bi-activity"></i> Catalogue composition
+          <span class="hero-panel__spacer"></span>
+          <span class="hero-panel__chip"><span class="pulse-dot"></span> live</span>
+        </div>
+        <div class="hero-metrics">
+          <div class="hero-metric">
+            <div class="hero-metric__value">{% if stats.drugs is not None %}{{ stats.drugs|intcomma }}{% else %}—{% endif %}</div>
+            <div class="hero-metric__label">Drugs</div>
+          </div>
+          <div class="hero-metric">
+            <div class="hero-metric__value">{% if stats.diseases is not None %}{{ stats.diseases|intcomma }}{% else %}—{% endif %}</div>
+            <div class="hero-metric__label">Diseases</div>
+          </div>
+          <div class="hero-metric">
+            <div class="hero-metric__value">{% if stats.genes is not None %}{{ stats.genes|intcomma }}{% else %}—{% endif %}</div>
+            <div class="hero-metric__label">Genes</div>
+          </div>
+          <div class="hero-metric">
+            <div class="hero-metric__value">{% if stats.datasets is not None %}{{ stats.datasets|intcomma }}{% else %}—{% endif %}</div>
+            <div class="hero-metric__label">Datasets</div>
+          </div>
+        </div>
+        {% if catalogue and catalogue.0.value %}
+          <div class="hero-bars">
+            {% for row in catalogue %}
+              <div class="hero-bar">
+                <span class="hero-bar__label">{{ row.label }}</span>
+                <span class="hero-bar__track"><span class="hero-bar__fill" style="width:{{ row.pct }}%"></span></span>
+                <span class="hero-bar__value">{{ row.value|intcomma }}</span>
+              </div>
+            {% endfor %}
+          </div>
+          <p class="tiny dim mt-12 mb-0">Record counts read live from the platform database.</p>
+        {% else %}
+          <div class="empty" style="padding:18px 8px">
+            <i class="bi bi-database"></i>
+            <p class="small mb-0">No biomedical records imported yet.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="hero-panel">
+        <div class="hero-panel__head"><i class="bi bi-cpu"></i> Model registry</div>
+        <div class="hero-metrics">
+          <div class="hero-metric">
+            <div class="hero-metric__value">{% if stats.models is not None %}{{ stats.models|intcomma }}{% else %}—{% endif %}</div>
+            <div class="hero-metric__label">Models</div>
+          </div>
+          <div class="hero-metric">
+            <div class="hero-metric__value">{% if stats.active_model_versions is not None %}{{ stats.active_model_versions|intcomma }}{% else %}—{% endif %}</div>
+            <div class="hero-metric__label">Active versions</div>
+          </div>
+        </div>
+        <div class="hero-status mt-12">
+          <div class="hero-status__row">
+            <span class="hero-status__label">Saved analyses</span>
+            <span class="mono">{% if stats.analyses is not None %}{{ stats.analyses|intcomma }}{% else %}—{% endif %}</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER · immersive 3D visualization -->
+    <div class="hero__center">
+      <h1 class="hero__title">Redefining Drug Discovery Through <span class="text-accent">Intelligent Science</span>.</h1>
+      <p class="hero__tagline">
+        AI-powered drug repurposing, molecular intelligence and personalized pharmacogenomics —
+        every result grounded in real public biomedical evidence.
+      </p>
+      <div class="hero__cta">
+        <a class="btn btn-lg btn-primary" href="{% url 'accounts:register' %}"><i class="bi bi-rocket-takeoff"></i> Start Research</a>
+        <a class="btn btn-lg" href="#capabilities"><i class="bi bi-compass"></i> Explore GeneRx AI</a>
+      </div>
+
+      <div class="hero__stage">
+        <div class="hero-axis" aria-hidden="true"><span>Visualisation depth</span></div>
+        <div id="dna-helix" data-generx-helix data-helix-shell aria-hidden="true"></div>
+        <div class="hero-depth">
+          <span class="hero-depth__label">Layers</span>
+          <span class="hero-depth__chip is-active">Helix</span>
+          <span class="hero-depth__chip">Base pairs</span>
+          <span class="hero-depth__chip">Backbone</span>
+          <span class="hero-depth__hint">Decorative model · not measured data</span>
+        </div>
+      </div>
+
+      <div class="hero__proof">
+        <span><i class="bi bi-shield-check" style="color:var(--teal)"></i> Evidence-grounded</span>
+        <span><i class="bi bi-graph-up" style="color:var(--blue)"></i> Real trained models</span>
+        <span><i class="bi bi-person-lock" style="color:var(--amber)"></i> Genomic data protected</span>
+      </div>
+    </div>
+
+    <!-- RIGHT · model integrity + research status -->
+    <aside class="hero__panel hero__panel--right" aria-label="Model integrity">
+      <div class="hero-panel">
+        <div class="hero-panel__head"><i class="bi bi-graph-up-arrow"></i> Model integrity</div>
+        {% if hero_metric %}
+          <div class="hero-gauges">
+            <div class="hero-gauge">
+              <div class="hero-gauge__value">{{ hero_metric.roc_auc|floatformat:3 }}</div>
+              <div class="hero-gauge__label">ROC-AUC</div>
+              <span class="hero-gauge__track"><span class="hero-gauge__fill" style="width:{{ hero_metric.roc_auc_pct }}%"></span></span>
+            </div>
+            {% if hero_metric.pr_auc_pct is not None %}
+              <div class="hero-gauge">
+                <div class="hero-gauge__value">{{ hero_metric.pr_auc|floatformat:3 }}</div>
+                <div class="hero-gauge__label">PR-AUC</div>
+                <span class="hero-gauge__track"><span class="hero-gauge__fill" style="width:{{ hero_metric.pr_auc_pct }}%"></span></span>
+              </div>
+            {% endif %}
+            {% if hero_metric.f1_pct is not None %}
+              <div class="hero-gauge">
+                <div class="hero-gauge__value">{{ hero_metric.f1|floatformat:3 }}</div>
+                <div class="hero-gauge__label">F1</div>
+                <span class="hero-gauge__track"><span class="hero-gauge__fill" style="width:{{ hero_metric.f1_pct }}%"></span></span>
+              </div>
+            {% endif %}
+            {% if hero_metric.accuracy_pct is not None %}
+              <div class="hero-gauge">
+                <div class="hero-gauge__value">{{ hero_metric.accuracy|floatformat:3 }}</div>
+                <div class="hero-gauge__label">Accuracy</div>
+                <span class="hero-gauge__track"><span class="hero-gauge__fill" style="width:{{ hero_metric.accuracy_pct }}%"></span></span>
+              </div>
+            {% endif %}
+          </div>
+          <p class="tiny dim mt-12 mb-0">{{ hero_metric.model }} <span class="mono">v{{ hero_metric.version }}</span> · {{ hero_metric.algorithm }} · held-out test split{% if hero_metric.test_rows %} · {{ hero_metric.test_rows|intcomma }} test rows{% endif %}</p>
+        {% else %}
+          <div class="empty" style="padding:18px 8px">
+            <i class="bi bi-cpu"></i>
+            <p class="small mb-0">No trained model with held-out metrics yet.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="hero-panel">
+        <div class="hero-panel__head"><i class="bi bi-clipboard2-pulse"></i> Research status</div>
+        <div class="hero-status">
+          <div class="hero-status__row">
+            <span class="hero-status__label">Data catalogue</span>
+            {% if stats.drugs %}<span class="badge badge-ok"><span class="pulse-dot"></span> imported</span>
+            {% elif stats.drugs is not None %}<span class="badge badge-warn">not imported</span>
+            {% else %}<span class="badge badge-muted">unavailable</span>{% endif %}
+          </div>
+          <div class="hero-status__row">
+            <span class="hero-status__label">LLM provider</span>
+            {% if LLM_CONFIGURED %}<span class="badge badge-ok">{{ LLM_PROVIDER }}</span>{% else %}<span class="badge badge-warn">not configured</span>{% endif %}
+          </div>
+          <div class="hero-status__row">
+            <span class="hero-status__label">Licence</span>
+            <span class="badge badge-teal">Research only</span>
+          </div>
+        </div>
+        <div class="hero-callout">
+          <span class="hero-callout__pill"><span class="pulse-dot"></span> Evidence-grounded</span>
+          <a class="hero-callout__link" href="#capabilities">Explore capabilities <i class="bi bi-arrow-right"></i></a>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+</section>
+
+<!-- ================ INTERACTIVE MOLECULAR ENVIRONMENT ================ -->
+<section class="section" id="molecular-lab">
+  <div class="section__inner">
+    <span class="eyebrow"><i class="bi bi-box"></i> Interactive Molecular Environment</span>
+    <h2 class="section__title">Rotate a real molecule, served live from PubChem</h2>
+    <p class="section__lead">
+      This is the same 3D viewer used throughout the platform, shown here on a publicly
+      documented compound. The coordinates come straight from PubChem's computed conformer —
+      nothing is pre-rendered or faked.
+    </p>
+    <div class="grid grid-2 mt-24" data-reveal>
+      <div class="card">
+        <div class="card__head">
+          <i class="bi bi-hexagon" style="color:var(--accent)"></i>
+          <h3>Aspirin · PubChem CID 2244</h3>
+          <div class="card__spacer"></div>
+          <a class="badge badge-teal" href="https://pubchem.ncbi.nlm.nih.gov/compound/2244" target="_blank" rel="noopener">View record</a>
+        </div>
+        <div class="card__body">
+          <div data-generx-viewer="molecule"
+               data-src="https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d"
+               data-format="sdf"
+               data-style="stick"
+               data-height="380px"
+               data-caption="PubChem CID 2244 · 3D conformer"
+               data-title="Interactive three-dimensional structure of aspirin"
+               data-legend="Carbon:#909090,Hydrogen:#f8fafc,Oxygen:#ff3b30"
+               data-fallback="The live 3D structure could not be loaded — PubChem access may be blocked on this network. The rest of the platform is unaffected."></div>
+          <p class="tiny dim mt-10 mb-0">Drag to rotate, scroll to zoom. Structure data © NCBI PubChem.</p>
+        </div>
+      </div>
+      <div class="card"><div class="card__body">
+        <h3 class="mb-12"><i class="bi bi-dna" style="color:var(--teal)"></i> A molecule only matters in genetic context</h3>
+        <p class="small muted">
+          A compound becomes a medicine only in the context of a genome. GeneRx AI pairs chemical
+          structure with genetic variation, so the same drug can be examined against the genes that
+          change how it is absorbed, metabolised and cleared.
+        </p>
+        <ul class="small muted" style="padding-left:18px">
+          <li>Molecular descriptors feed the repurposing model's drug features.</li>
+          <li>Pharmacogenes are interpreted against evidence-based guidance, never guessed.</li>
+          <li>Structure, targets and genes stay connected and fully auditable.</li>
+        </ul>
+        <div class="alert alert-info mt-16 mb-0">
+          <i class="bi bi-info-circle"></i>
+          <div class="alert__body small">
+            Every structure you see anywhere on GeneRx AI is retrieved live from a public provider
+            at the moment you view it — the platform stores no fabricated geometry.
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ABOUT ============================ -->
+<section class="section" id="about">
+  <div class="section__inner">
+    <span class="eyebrow">About GeneRx AI</span>
+    <h2 class="section__title">A research-grade workbench for drug–disease and gene–drug intelligence</h2>
+    <p class="section__lead">
+      GeneRx AI is a full-stack biomedical research platform. Instead of a single model,
+      it combines knowledge-graph link prediction, molecular feature engineering,
+      evidence-based pharmacogenomic rule engines and explainability tooling under one
+      auditable workflow — so every prediction can be traced to its data, model version and evidence.
+    </p>
+    <div class="grid grid-4" data-reveal>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-diagram-3"></i></div>
+        <h3>Drug repurposing</h3>
+        <p>Rank candidate drugs for a disease using a trained classifier over curated drug–disease, drug–target and disease–gene evidence.</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-person-badge"></i></div>
+        <h3>Pharmacogenomics</h3>
+        <p>Annotate CYP2D6, CYP2C19, CYP2C9, CYP3A5, CYP2B6, TPMT, NUDT15, DPYD, SLCO1B1, VKORC1 and HLA-B variants against CPIC-style guidance.</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-shuffle"></i></div>
+        <h3>Interaction &amp; safety</h3>
+        <p>Pairwise interaction analysis, severity classification and adverse-event signal analysis from open pharmacovigilance data.</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-bullseye"></i></div>
+        <h3>Explainable AI</h3>
+        <p>SHAP or permutation-based attributions show which biological features drove each prediction — and where the uncertainty lies.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== DRUG REPURPOSING ====================== -->
+<section class="section section--alt" id="repurposing">
+  <div class="section__inner">
+    <span class="eyebrow">AI Drug Repurposing</span>
+    <h2 class="section__title">From known biology to novel hypotheses</h2>
+    <div class="grid grid-2 mt-24">
+      <div>
+        <p class="muted">
+          The repurposing engine frames the problem as supervised link prediction on a
+          biomedical knowledge graph: does a drug–disease pair belong to the set of
+          supported relationships? Features are built from drug chemical space, drug
+          targets, disease-associated genes and existing evidence. Models are trained with
+          held-out evaluation and the exact split is recorded with every model version.
+        </p>
+        <div class="steps mt-16">
+          <div class="step"><span class="step__num"></span><div><strong>Select a disease context</strong><div class="small muted">Choose a disease from the imported ontology-linked catalogue.</div></div></div>
+          <div class="step"><span class="step__num"></span><div><strong>Score candidate drugs</strong><div class="small muted">The active trained model scores pairs and the candidates are ranked.</div></div></div>
+          <div class="step"><span class="step__num"></span><div><strong>Inspect the evidence</strong><div class="small muted">Shared targets, overlapping disease genes and literature signals are shown next to the score.</div></div></div>
+          <div class="step"><span class="step__num"></span><div><strong>Export a report</strong><div class="small muted">Save the analysis to a project and generate a PDF with model version and limitations.</div></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card__head"><i class="bi bi-bar-chart-line" style="color:var(--accent)"></i><h3>Model evaluation (held-out test set)</h3></div>
+        <div class="card__body">
+          {% if model_metrics %}
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Model</th><th>Task</th><th>Algorithm</th><th class="num">ROC-AUC</th><th class="num">PR-AUC</th><th class="num">F1</th></tr></thead>
+                <tbody>
+                {% for row in model_metrics %}
+                  <tr>
+                    <td>{{ row.model }} <span class="tiny dim mono">{{ row.version }}</span></td>
+                    <td class="small muted">{{ row.task }}</td>
+                    <td class="small mono">{{ row.algorithm }}</td>
+                    <td class="num">{% if row.metrics.test_roc_auc %}{{ row.metrics.test_roc_auc|floatformat:3 }}{% else %}—{% endif %}</td>
+                    <td class="num">{% if row.metrics.test_pr_auc %}{{ row.metrics.test_pr_auc|floatformat:3 }}{% else %}—{% endif %}</td>
+                    <td class="num">{% if row.metrics.test_f1 %}{{ row.metrics.test_f1|floatformat:3 }}{% else %}—{% endif %}</td>
+                  </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <div class="tiny dim mt-8">Metrics are produced by the training pipeline on a held-out test split and stored with the model version.</div>
+          {% else %}
+            <div class="empty">
+              <i class="bi bi-cpu"></i>
+              <h3>No trained model registered yet</h3>
+              <p class="small">Train a model with <code>python ml/training/train_drug_repurposing.py</code> or from the
+              AI Models console, then register the artifact. Metrics will appear here once a model version exists.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== PHARMACOGENOMICS ====================== -->
+<section class="section" id="pharmacogenomics">
+  <div class="section__inner">
+    <span class="eyebrow">Personalized Pharmacogenomics</span>
+    <h2 class="section__title">Interpret genetic variation in the context of medication response</h2>
+    <p class="section__lead">
+      Upload a CSV or VCF genetic profile (or enter variants manually) and GeneRx AI annotates
+      pharmacogenes, applies evidence-based interpretation rules and highlights where guidance is
+      well established — and where it is not.
+    </p>
+    <div class="grid grid-3" data-reveal>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-dna"></i></div>
+        <h3>Supported pharmacogenes</h3>
+        <p class="mono small">CYP2D6 · CYP2C19 · CYP2C9 · CYP3A5 · CYP2B6 · TPMT · NUDT15 · DPYD · SLCO1B1 · VKORC1 · HLA-B</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-diagram-2"></i></div>
+        <h3>Evidence-based rule engine</h3>
+        <p>Allele and diplotype interpretation follows published pharmacogenomic guidance with an explicit evidence level recorded for each rule.</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-exclamation-triangle"></i></div>
+        <h3>Graceful handling of gaps</h3>
+        <p>Missing, unknown, ambiguous or low-quality variants are reported as such — never silently converted into a phenotype.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= CAPABILITIES ======================= -->
+<section class="section section--alt" id="capabilities">
+  <div class="section__inner">
+    <span class="eyebrow">AI Research Capabilities</span>
+    <h2 class="section__title">Every module is wired to a real backend</h2>
+    <p class="section__lead">No placeholder dashboards, no dummy endpoints. Each capability below is implemented against a database model, an external public data source, or a trained artifact.</p>
+    <div class="grid grid-auto" data-reveal>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-search"></i></div><h3>Drug &amp; disease explorer</h3><p>Search, filter and inspect drug, disease and gene records with cross-linked relationships and provenance.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-diagram-3"></i></div><h3>Repurposing predictions</h3><p>Ranked candidate drugs per disease with per-feature explanations and saved analysis records.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-activity"></i></div><h3>Drug response prediction</h3><p>Supervised model over genomic and drug features, with explicit limitations and no prescribing output.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-shuffle"></i></div><h3>Interaction checker</h3><p>Pairwise interaction lookup with severity taxonomy, mechanism text and source attribution.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-clipboard2-pulse"></i></div><h3>Adverse event signals</h3><p>OpenFDA FAERS reporting-ratio analysis, clearly separated from established safety conclusions.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-chat-square-text"></i></div><h3>GenAI assistant</h3><p>Retrieval-augmented research assistant that cites the retrieved evidence and refuses unsupported claims.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-cpu"></i></div><h3>Model registry</h3><p>Versioned artifacts, hyperparameters, dataset versions and reproducible evaluation metrics.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-file-earmark-pdf"></i></div><h3>PDF reporting</h3><p>Generate research reports from saved analyses, including evidence, model details and limitations.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= HOW IT WORKS ======================= -->
+<section class="section" id="how-it-works">
+  <div class="section__inner">
+    <span class="eyebrow">How It Works</span>
+    <h2 class="section__title">A reproducible path from raw public data to an explained prediction</h2>
+    <p class="section__lead">Four reproducible stages carry a curated public dataset from ingestion to an explained, auditable prediction — with the exact data split and model version recorded at every step.</p>
+    <div class="grid grid-4" data-reveal>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-download"></i></div><h3>1 · Ingest</h3><p>Import curated public biomedical records through versioned, validated importers.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-funnel"></i></div><h3>2 · Prepare</h3><p>Schema validation, duplicate detection, missing-value analysis and leakage-safe splitting.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-cpu"></i></div><h3>3 · Train</h3><p>Reproducible training with fixed seeds, hyperparameter search and held-out evaluation.</p></div>
+      <div class="card feature-card"><div class="feature-card__icon"><i class="bi bi-lightbulb"></i></div><h3>4 · Explain</h3><p>Score, attribute, cite evidence and record limitations alongside every saved result.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= AI ASSISTANT ======================= -->
+<section class="section section--alt" id="assistant">
+  <div class="section__inner">
+    <span class="eyebrow">GenAI Research Assistant</span>
+    <h2 class="section__title">Answers that cite their evidence — and refuse when there is none</h2>
+    <p class="section__lead">
+      The assistant retrieves relevant PubMed records, answers only from what it retrieved, and
+      attaches the source to every claim. When the evidence does not support an answer, it says so
+      rather than inventing one.
+    </p>
+    <div class="grid grid-3" data-reveal>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-search-heart"></i></div>
+        <h3>Retrieval-augmented</h3>
+        <p>Relevant literature is fetched from PubMed for each question; the model never answers from parametric memory alone.</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-link-45deg"></i></div>
+        <h3>Cited by default</h3>
+        <p>Every response lists the retrieved records behind it, so a researcher can verify the reasoning end to end.</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-card__icon"><i class="bi bi-shield-x"></i></div>
+        <h3>Honest about gaps</h3>
+        <p>If retrieval returns nothing relevant, the assistant reports that gap instead of generating an unsupported answer.</p>
+      </div>
+    </div>
+    <p class="tiny dim mt-12">The assistant is an evidence-retrieval aid, not a diagnostic tool. It requires a configured language-model provider to operate and states clearly when one is absent.</p>
+  </div>
+</section>
+
+<!-- ======================== DATA SOURCES ======================== -->
+<section class="section" id="data-sources">
+  <div class="section__inner">
+    <span class="eyebrow">Research Data Sources</span>
+    <h2 class="section__title">Public, legally accessible biomedical resources</h2>
+    <p class="section__lead">Each provider is used strictly within its published terms. Provider licences, retrieval timestamps and dataset versions are stored with every import.</p>
+    <div class="grid grid-3">
+      <div class="card"><div class="card__head"><i class="bi bi-capsule" style="color:var(--accent)"></i><h3>Drug information</h3></div><div class="card__body small muted">ChEMBL · PubChem · Open Targets · RxNorm (RxNav) — identifiers, structures and target annotations.</div></div>
+      <div class="card"><div class="card__head"><i class="bi bi-diagram-3" style="color:var(--accent)"></i><h3>Drug–disease</h3></div><div class="card__body small muted">Open Targets Platform · Comparative Toxicogenomics Database · documented open biomedical datasets.</div></div>
+      <div class="card"><div class="card__head"><i class="bi bi-dna" style="color:var(--accent)"></i><h3>Pharmacogenomics</h3></div><div class="card__body small muted">CPIC guidelines · PharmGKB (per its terms) · PharmVar · ClinVar — gene, allele and guidance evidence.</div></div>
+      <div class="card"><div class="card__head"><i class="bi bi-shuffle" style="color:var(--accent)"></i><h3>Interactions</h3></div><div class="card__body small muted">Openly licensed interaction datasets and curated public references; label-derived interaction text from OpenFDA.</div></div>
+      <div class="card"><div class="card__head"><i class="bi bi-clipboard2-pulse" style="color:var(--accent)"></i><h3>Adverse events</h3></div><div class="card__body small muted">OpenFDA FAERS adverse event reports and other legally accessible pharmacovigilance sources.</div></div>
+      <div class="card"><div class="card__head"><i class="bi bi-journal-text" style="color:var(--accent)"></i><h3>Literature</h3></div><div class="card__body small muted">PubMed / NCBI E-utilities and PMC Open Access resources where permitted — used for evidence retrieval in RAG.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== RESPONSIBLE AI ====================== -->
+<section class="section section--alt" id="privacy">
+  <div class="section__inner">
+    <span class="eyebrow">Privacy &amp; Responsible AI</span>
+    <h2 class="section__title">Research support — never autonomous clinical decisions</h2>
+    <div class="grid grid-2 mt-24">
+      <div class="card"><div class="card__body">
+        <h3 class="mb-12"><i class="bi bi-shield-lock" style="color:var(--teal)"></i> Security &amp; privacy</h3>
+        <ul class="small muted" style="padding-left:18px">
+          <li>Role-based access control across four research roles.</li>
+          <li>Genetic profiles are treated as sensitive personal data with restricted access and audit logging.</li>
+          <li>CSRF protection, input validation, secure uploads, file-size limits and request throttling.</li>
+          <li>Secrets are environment-based and never committed.</li>
+          <li>Demonstrations use synthetic or de-identified data only.</li>
+        </ul>
+      </div></div>
+      <div class="card"><div class="card__body">
+        <h3 class="mb-12"><i class="bi bi-heart-pulse" style="color:var(--amber)"></i> Clinical safety posture</h3>
+        <ul class="small muted" style="padding-left:18px">
+          <li>Never claims to replace a physician or pharmacist.</li>
+          <li>Never automatically prescribes medicines or recommends dosage changes.</li>
+          <li>Presents uncertainty, supporting evidence and model limitations with every output.</li>
+          <li>Distinguishes established evidence from model-generated hypotheses.</li>
+          <li>Requires qualified expert review before any clinical interpretation.</li>
+        </ul>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================== FINAL CTA ========================== -->
+<section class="section" id="start">
+  <div class="section__inner">
+    <div class="card card--accent card--elevated" data-reveal style="text-align:center">
+      <div class="card__body" style="padding:48px 24px">
+        <span class="eyebrow"><i class="bi bi-stars"></i> Ready to begin</span>
+        <h2 class="section__title" style="margin-bottom:12px">Start exploring GeneRx AI</h2>
+        <p class="section__lead" style="margin:0 auto 24px;max-width:640px">
+          Create a research account to run drug-repurposing analyses, interpret pharmacogenomic
+          profiles, inspect live molecular structures and generate auditable reports.
+        </p>
+        <div class="flex gap-10 flex-wrap" style="justify-content:center">
+          <a class="btn btn-lg btn-primary" href="{% url 'accounts:register' %}"><i class="bi bi-rocket-takeoff"></i> Create research account</a>
+          <a class="btn btn-lg" href="{% url 'accounts:login' %}"><i class="bi bi-box-arrow-in-right"></i> Sign in</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+{% endblock %}
+

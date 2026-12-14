@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Drug comparison{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-columns-gap"></i> Drug comparison</span>
+    <h1>Compare two drugs</h1>
+    <p>Pick any two compounds from the catalogue and see their recorded properties, protein targets, pharmacogenomic guidance, adverse-reaction terms and any documented interaction between them — side by side. Every value comes straight from the database; missing values are shown as &mdash;.</p>
+  </div>
+  <div class="page-head__actions">
+    {% if comparison %}
+      <a class="btn btn-primary" href="{% url 'reports:module_report' %}?kind=comparison&amp;a={{ drug_a.pk }}&amp;b={{ drug_b.pk }}">
+        <i class="bi bi-file-earmark-pdf"></i> Download report
+      </a>
+    {% endif %}
+    <a class="btn btn-ghost" href="{% url 'drugs:list' %}"><i class="bi bi-capsule"></i> All drugs</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-sliders"></i> Choose two drugs</h3></div>
+  <div class="card__body">
+    <form method="get" action="{% url 'drugs:compare' %}" class="form-row items-end">
+      <div class="flex-1" style="min-width:220px">
+        <label class="form-label" for="drug-a">Drug 1</label>
+        <select class="form-select" id="drug-a" name="a">
+          <option value="">Select a drug…</option>
+          {% for option in drug_options %}
+            <option value="{{ option.pk }}" {% if drug_a and drug_a.pk == option.pk %}selected{% endif %}>
+              {{ option.name }}{% if option.generic_name %} — {{ option.generic_name }}{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="flex-1" style="min-width:220px">
+        <label class="form-label" for="drug-b">Drug 2</label>
+        <select class="form-select" id="drug-b" name="b">
+          <option value="">Select a drug…</option>
+          {% for option in drug_options %}
+            <option value="{{ option.pk }}" {% if drug_b and drug_b.pk == option.pk %}selected{% endif %}>
+              {{ option.name }}{% if option.generic_name %} — {{ option.generic_name }}{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-columns-gap"></i> Compare</button>
+      {% if drug_a or drug_b %}
+        <a class="btn btn-ghost" href="{% url 'drugs:compare' %}"><i class="bi bi-x-lg"></i> Clear</a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+{% if error %}
+  <div class="alert alert-warning mb-16">
+    <i class="bi bi-exclamation-triangle"></i>
+    <div class="alert__body">{{ error }}</div>
+  </div>
+{% endif %}
+
+{% if comparison %}
+
+  <div class="grid grid-2 mb-16">
+    <div class="card">
+      <div class="card__head">
+        <h3><i class="bi bi-capsule"></i> {{ drug_a.name }}</h3>
+        <div class="card__spacer"></div>
+        <a class="badge badge-teal" href="{% url 'drugs:detail' drug_a.pk %}">Open record</a>
+      </div>
+      <div class="card__body">
+        <p class="small muted mb-0">{{ drug_a.generic_name|default:drug_a.get_drug_type_display }}</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__head">
+        <h3><i class="bi bi-capsule"></i> {{ drug_b.name }}</h3>
+        <div class="card__spacer"></div>
+        <a class="badge badge-teal" href="{% url 'drugs:detail' drug_b.pk %}">Open record</a>
+      </div>
+      <div class="card__body">
+        <p class="small muted mb-0">{{ drug_b.generic_name|default:drug_b.get_drug_type_display }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-bar-chart-steps"></i> Top adverse-reaction terms</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-muted">spontaneous report counts</span>
+    </div>
+    <div class="card__body">
+      <div class="chart-box chart-box--lg">
+        <canvas id="chart-compare-reactions" data-chart-url="{% url 'drugs:compare_charts' %}?a={{ drug_a.pk }}&amp;b={{ drug_b.pk }}&amp;chart=reactions"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-2 mb-16">
+    <div class="card">
+      <div class="card__head"><h3><i class="bi bi-pie-chart"></i> {{ drug_a.name }} — reports by category</h3></div>
+      <div class="card__body">
+        <div class="chart-box chart-box--center">
+          <canvas id="chart-compare-mix-a" data-chart-url="{% url 'drugs:compare_charts' %}?a={{ drug_a.pk }}&amp;b={{ drug_b.pk }}&amp;chart=mix_a"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__head"><h3><i class="bi bi-pie-chart"></i> {{ drug_b.name }} — reports by category</h3></div>
+      <div class="card__body">
+        <div class="chart-box chart-box--center">
+          <canvas id="chart-compare-mix-b" data-chart-url="{% url 'drugs:compare_charts' %}?a={{ drug_a.pk }}&amp;b={{ drug_b.pk }}&amp;chart=mix_b"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-fingerprint"></i> Properties</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-muted mono">{{ drug_a.name }} &nbsp;/&nbsp; {{ drug_b.name }}</span>
+    </div>
+    <div class="card__body p-0">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>{{ drug_a.name }}</th>
+              <th>{{ drug_b.name }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for label, value_a, value_b in comparison.rows %}
+              <tr{% if value_a != value_b %} class="row-diff"{% endif %}>
+                <td class="muted">{{ label }}{% if value_a != value_b %} <span class="badge badge-warn" title="Values differ">≠</span>{% endif %}</td>
+                <td>{{ value_a }}</td>
+                <td>{{ value_b }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-16">
+    <div class="card__head"><h3><i class="bi bi-bullseye"></i> Protein targets</h3></div>
+    <div class="card__body p-0">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Drug</th>
+              <th>Gene</th>
+              <th>Action</th>
+              <th class="num">Affinity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in comparison.targets.a %}
+              <tr>
+                <td>{{ drug_a.name }}</td>
+                <td class="mono">{{ row.gene }}</td>
+                <td>{{ row.action }}</td>
+                <td class="num">{% if row.affinity %}{{ row.affinity|floatformat:2 }}{% if row.units %} {{ row.units }}{% endif %}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+            {% for row in comparison.targets.b %}
+              <tr>
+                <td>{{ drug_b.name }}</td>
+                <td class="mono">{{ row.gene }}</td>
+                <td>{{ row.action }}</td>
+                <td class="num">{% if row.affinity %}{{ row.affinity|floatformat:2 }}{% if row.units %} {{ row.units }}{% endif %}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+            {% if not comparison.targets.a and not comparison.targets.b %}
+              <tr><td colspan="4" class="dim">No protein targets recorded for either drug.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-shuffle"></i> Documented interaction between the two</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-muted">{{ comparison.interactions|length }} record{{ comparison.interactions|length|pluralize }}</span>
+    </div>
+    <div class="card__body">
+      {% if comparison.interactions %}
+        {% for row in comparison.interactions %}
+          <div class="mb-12">
+            <div class="flex items-center gap-8 flex-wrap">
+              <span class="badge {{ row.severity_badge }}">{{ row.severity_display }}</span>
+              {% if row.source_type_display %}<span class="badge badge-muted">{{ row.source_type_display }}</span>{% endif %}
+              {% if row.evidence_level %}<span class="small dim">{{ row.evidence_level }}</span>{% endif %}
+            </div>
+            {% if row.description %}<p class="small mb-4 mt-8">{{ row.description }}</p>{% endif %}
+            {% if row.mechanism %}<p class="small mb-4"><strong>Mechanism:</strong> {{ row.mechanism }}</p>{% endif %}
+            {% if row.management %}<p class="small mb-4"><strong>Management:</strong> {{ row.management }}</p>{% endif %}
+            {% if row.source %}
+              <p class="tiny dim mb-0">Source:
+                {% if row.source_url %}<a href="{{ row.source_url }}" target="_blank" rel="noopener">{{ row.source }}</a>{% else %}{{ row.source }}{% endif %}
+              </p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="small dim mb-0">No documented interaction between these two drugs in the database.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card mb-16">
+    <div class="card__head"><h3><i class="bi bi-person-badge"></i> Pharmacogenomic guidance</h3></div>
+    <div class="card__body p-0">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Gene</th>
+              <th>Drug</th>
+              <th>Phenotype</th>
+              <th>Evidence</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in comparison.pgx.a %}
+              <tr>
+                <td class="mono">{{ row.gene }}</td>
+                <td>{{ row.drug_name }}</td>
+                <td>{{ row.phenotype|default:"—" }}</td>
+                <td>{{ row.evidence_level }}</td>
+                <td class="small dim">{{ row.source|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+            {% for row in comparison.pgx.b %}
+              <tr>
+                <td class="mono">{{ row.gene }}</td>
+                <td>{{ row.drug_name }}</td>
+                <td>{{ row.phenotype|default:"—" }}</td>
+                <td>{{ row.evidence_level }}</td>
+                <td class="small dim">{{ row.source|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+            {% if not comparison.pgx.a and not comparison.pgx.b %}
+              <tr><td colspan="5" class="dim">No pharmacogenomic guidance rows recorded for either drug.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-2 mb-16">
+    <div class="card">
+      <div class="card__head"><h3><i class="bi bi-broadcast"></i> {{ drug_a.name }} — reaction terms</h3></div>
+      <div class="card__body p-0">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Term</th><th class="num">Reports</th></tr></thead>
+            <tbody>
+              {% for row in comparison.reactions.a %}
+                <tr>
+                  <td>{{ row.term }}{% if row.is_signal %} <span class="badge badge-warn">signal</span>{% endif %}</td>
+                  <td class="num">{{ row.reports|intcomma }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="2" class="dim">No reaction terms recorded.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card__head"><h3><i class="bi bi-broadcast"></i> {{ drug_b.name }} — reaction terms</h3></div>
+      <div class="card__body p-0">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Term</th><th class="num">Reports</th></tr></thead>
+            <tbody>
+              {% for row in comparison.reactions.b %}
+                <tr>
+                  <td>{{ row.term }}{% if row.is_signal %} <span class="badge badge-warn">signal</span>{% endif %}</td>
+                  <td class="num">{{ row.reports|intcomma }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="2" class="dim">No reaction terms recorded.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+{% else %}
+  {% if not error %}
+    <div class="card">
+      <div class="empty">
+        <i class="bi bi-columns-gap"></i>
+        <h3>Select two drugs to compare</h3>
+        <p class="small">Pick a drug in each selector above and press <strong>Compare</strong>. Values are read from your catalogue records only.</p>
+      </div>
+    </div>
+  {% endif %}
+{% endif %}
+
+{% endblock %}

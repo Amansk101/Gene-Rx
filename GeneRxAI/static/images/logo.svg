@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="GeneRx AI logo">
+  <defs>
+    <linearGradient id="gx-teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="55%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="gx-cyan" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="45" height="45" rx="11" fill="#0B1220" stroke="rgba(148,163,184,.28)"/>
+  <!-- DNA double helix -->
+  <path d="M17 9c0 8 14 8 14 16s-14 8-14 16" fill="none" stroke="url(#gx-teal)" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M31 9c0 8-14 8-14 16s14 8 14 16" fill="none" stroke="url(#gx-cyan)" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- base pairs -->
+  <path d="M19.6 14.4h8.8M18.2 20.2h11.6M18.2 28.2h11.6M19.6 34.6h8.8"
+        stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" opacity=".75"/>
+  <!-- prescription cross / medical intelligence node -->
+  <circle cx="24" cy="24" r="4.6" fill="#0B1220" stroke="#22D3EE" stroke-width="1.6"/>
+  <path d="M24 21.4v5.2M21.4 24h5.2" stroke="#22D3EE" stroke-width="1.7" stroke-linecap="round"/>
+</svg>

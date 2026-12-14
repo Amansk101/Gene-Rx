@@ -1,0 +1,36 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Account{% endblock %} · GeneRx AI</title>
+  <link rel="icon" href="{% static 'images/logo.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'css/generx.css' %}" rel="stylesheet">
+</head>
+<body>
+<div class="auth-shell">
+  <aside class="auth-shell__aside">
+    {% block aside %}
+      <div class="eyebrow"><i class="bi bi-shield-lock"></i> Account access</div>
+      <h1 class="auth-shell__title">{% block aside_title %}Recover your account{% endblock %}</h1>
+      <p class="muted auth-shell__lead">{% block aside_text %}Password recovery is handled with time-limited, single-use links.{% endblock %}</p>
+    {% endblock %}
+  </aside>
+  <main class="auth-shell__main">
+    <div class="auth-card">
+      <a href="{% url 'core:landing' %}" class="auth-card__brand" style="color:var(--text)">
+        <img src="{% static 'images/logo.svg' %}" alt="" width="30" height="30">
+        <strong>GeneRx AI</strong>
+      </a>
+      <a href="{% block back_href %}{% url 'accounts:login' %}{% endblock %}" class="btn btn-ghost btn-sm mb-16"><i class="bi bi-arrow-left"></i> {% block back_label %}Back to sign in{% endblock %}</a>
+      {% block card %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="{% static 'js/generx.js' %}" defer></script>
+</body>
+</html>

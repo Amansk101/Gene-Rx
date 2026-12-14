@@ -1,0 +1,34 @@
+# ---------------------------------------------------------------------------
+# GeneRx AI — version-control ignore rules
+# ---------------------------------------------------------------------------
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Django runtime output (regenerated at build / at runtime)
+staticfiles/
+logs/
+*.log
+
+# Uploaded / generated media (rebuilt on demand)
+media/
+
+# Local environment secrets — never commit
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# NOTE: db.sqlite3 and ml/models/artifacts/*.joblib are intentionally committed
+# so the deployed demo ships with the imported biomedical data and trained
+# models (used only when DATABASE_ENGINE=sqlite, the deployment default).
+db.sqlite3-journal

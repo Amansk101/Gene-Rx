@@ -1,0 +1,15 @@
+{% extends "base_public.html" %}
+{% block title %}Server error{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="section__inner text-center">
+    <div class="error-code error-code--danger">500</div>
+    <h1>Something went wrong</h1>
+    <p class="muted">The request could not be completed. The error has been logged with a request identifier for investigation.</p>
+    <div class="flex gap-10 justify-center mt-16">
+      <a class="btn btn-primary" href="{% url 'core:landing' %}">Back to home</a>
+      <a class="btn" href="{% url 'core:healthz' %}">Health status</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ drug.name }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-capsule"></i> Drug record</span>
+    <h1>{{ drug.name }}</h1>
+    <p>{{ drug.get_drug_type_display }}{% if drug.generic_name %} · {{ drug.generic_name }}{% elif drug.chembl_id %} · {{ drug.chembl_id }}{% endif %}{% if drug.is_approved %} · Approved{% endif %}</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'drugs:compare' %}?a={{ drug.pk }}"><i class="bi bi-columns-gap"></i> Compare</a>
+    <a class="btn btn-ghost" href="{% url 'drugs:list' %}"><i class="bi bi-arrow-left"></i> All drugs</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-fingerprint"></i> Identifiers &amp; properties</h3>
+    <div class="card__spacer"></div>
+    {% if drug.is_approved %}
+      <span class="badge badge-ok">Approved</span>
+    {% else %}
+      <span class="badge badge-muted">Not approved</span>
+    {% endif %}
+    <span class="badge badge-info">{{ drug.get_drug_type_display }}</span>
+  </div>
+  <div class="card__body">
+    {% if drug.generic_name %}
+      <p class="muted mb-12">Generic name: <strong>{{ drug.generic_name }}</strong></p>
+    {% endif %}
+    <div class="definition-list">
+      <dt>ChEMBL ID</dt><dd class="mono">{{ drug.chembl_id|default:"—" }}</dd>
+      <dt>PubChem CID</dt><dd class="mono">{{ drug.pubchem_cid|default:"—" }}</dd>
+      <dt>RxCUI</dt><dd class="mono">{{ drug.rxcui|default:"—" }}</dd>
+      <dt>UNII</dt><dd class="mono">{{ drug.unii|default:"—" }}</dd>
+      <dt>InChIKey</dt><dd class="mono truncate">{{ drug.inchi_key|default:"—" }}</dd>
+      <dt>Molecular formula</dt><dd class="mono">{{ drug.molecular_formula|default:"—" }}</dd>
+      <dt>Molecular weight</dt><dd class="mono">{{ drug.molecular_weight|default_if_none:"—" }}</dd>
+      <dt>Max clinical phase</dt><dd>{{ drug.max_clinical_phase|default_if_none:"—" }}</dd>
+      <dt>Half-life</dt><dd>{{ drug.half_life|default:"—" }}</dd>
+      <dt>Protein binding</dt><dd>{{ drug.protein_binding|default:"—" }}</dd>
+      <dt>Source</dt>
+      <dd>
+        {% if drug.source_url %}
+          <a href="{{ drug.source_url }}" target="_blank" rel="noopener">{{ drug.source|default:drug.source_url }}</a>
+        {% else %}
+          {{ drug.source|default:"—" }}
+        {% endif %}
+      </dd>
+    </div>
+
+    <div class="mt-16">
+      <div class="form-label">Categories</div>
+      {% if drug.categories.all %}
+        <div class="flex flex-wrap gap-8">
+          {% for category in drug.categories.all %}
+            <span class="chip">{{ category.name }}{% if category.code %} ({{ category.code }}){% endif %}</span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small dim mb-0">No therapeutic categories recorded for this drug.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2 mb-16">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-info-circle"></i> Description</h3></div>
+    <div class="card__body">
+      {% if drug.description %}
+        <p class="small mb-0">{{ drug.description|linebreaksbr }}</p>
+      {% else %}
+        <p class="small dim mb-0">No description recorded for this drug.</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-gear-wide-connected"></i> Mechanism of action</h3></div>
+    <div class="card__body">
+      {% if drug.mechanism_of_action %}
+        <p class="small mb-0">{{ drug.mechanism_of_action|linebreaksbr }}</p>
+      {% else %}
+        <p class="small dim mb-0">No mechanism of action recorded for this drug.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-box"></i> Molecular structure</h3>
+    <div class="card__spacer"></div>
+    {% if drug.molecular_formula %}<span class="badge badge-muted mono">{{ drug.molecular_formula }}</span>{% endif %}
+    {% if drug.molecular_weight %}<span class="badge badge-muted mono">{{ drug.molecular_weight }} g/mol</span>{% endif %}
+  </div>
+  <div class="card__body">
+    {% if drug.pubchem_cid %}
+      <div data-generx-viewer="molecule"
+           data-src="https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{{ drug.pubchem_cid }}/SDF?record_type=3d"
+           data-format="sdf"
+           data-style="stick"
+           data-height="420px"
+           data-caption="PubChem CID {{ drug.pubchem_cid }} · 3D conformer"
+           data-title="Three-dimensional molecular structure of {{ drug.name }}"
+           data-legend="Carbon:#909090,Hydrogen:#f8fafc,Oxygen:#ff3b30,Nitrogen:#3b6bff"
+           data-fallback="The 3D conformer could not be retrieved from PubChem for CID {{ drug.pubchem_cid }}. The identifiers above remain the authoritative reference."></div>
+      <p class="tiny dim mt-10 mb-0">
+        Structure rendered live from the public PubChem record for
+        <a href="https://pubchem.ncbi.nlm.nih.gov/compound/{{ drug.pubchem_cid }}" target="_blank" rel="noopener">CID {{ drug.pubchem_cid }}</a>.
+        Atom colours follow the standard CPK/Jmol convention. Source data © NCBI PubChem.
+      </p>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-box"></i>
+        <h3>No structure reference</h3>
+        <p class="small">This drug has no PubChem CID recorded, so no verified 3D structure can be displayed.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-bullseye"></i> Targets</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ targets|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if targets %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Gene</th><th>Action</th><th class="num">Affinity</th><th>Mechanism</th></tr>
+          </thead>
+          <tbody>
+            {% for target in targets %}
+              <tr>
+                <td>
+                  <a class="mono" href="{% url 'diseases:gene_detail' target.gene.pk %}">{{ target.gene.symbol }}</a>
+                  {% if target.gene.name %}<div class="tiny dim truncate">{{ target.gene.name }}</div>{% endif %}
+                </td>
+                <td><span class="badge badge-info">{{ target.get_action_type_display }}</span></td>
+                <td class="num">
+                  {{ target.affinity_value|default_if_none:"—" }}
+                  {% if target.affinity_type or target.affinity_units %}
+                    <div class="tiny dim">{{ target.affinity_type }} {{ target.affinity_units }}</div>
+                  {% endif %}
+                </td>
+                <td class="tiny muted">{{ target.mechanism|default:"—"|truncatechars:70 }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-bullseye"></i>
+        <h3>No targets recorded</h3>
+        <p class="small">Drug–target relationships must be imported (for example from ChEMBL or Open Targets).</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-link-45deg"></i> Disease associations</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ associations|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if associations %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Disease</th><th>Association type</th><th class="num">Score</th><th class="num">Evidence</th></tr>
+          </thead>
+          <tbody>
+            {% for assoc in associations %}
+              <tr>
+                <td><a href="{% url 'diseases:detail' assoc.disease.pk %}">{{ assoc.disease.name }}</a></td>
+                <td>
+                  {% if assoc.association_type == 'approved_indication' %}
+                    <span class="badge badge-ok">{{ assoc.get_association_type_display }}</span>
+                  {% elif assoc.association_type == 'model_prediction' %}
+                    <span class="badge badge-violet">{{ assoc.get_association_type_display }}</span>
+                  {% elif assoc.association_type == 'clinical_trial' %}
+                    <span class="badge badge-teal">{{ assoc.get_association_type_display }}</span>
+                  {% elif assoc.association_type == 'curated_evidence' %}
+                    <span class="badge badge-info">{{ assoc.get_association_type_display }}</span>
+                  {% else %}
+                    <span class="badge badge-muted">{{ assoc.get_association_type_display }}</span>
+                  {% endif %}
+                </td>
+                <td class="num">
+                  {% if assoc.score %}
+                    <div class="score-bar">
+                      <div class="score-bar__track"><div class="score-bar__fill score-bar__fill--teal" style="width:{% widthratio assoc.score 1 100 %}%"></div></div>
+                      <span class="score-bar__value">{{ assoc.score|floatformat:2 }}</span>
+                    </div>
+                  {% else %}
+                    <span class="muted">—</span>
+                  {% endif %}
+                </td>
+                <td class="num">{{ assoc.evidence_count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-link-45deg"></i>
+        <h3>No disease associations recorded</h3>
+        <p class="small">Approved indications and modelled associations must be imported or generated before they appear here.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-exclamation-diamond"></i> Adverse reactions</h3>
+    <div class="card__spacer"></div>
+    <span class="small dim">Top 15 by report count</span>
+  </div>
+  <div class="card__body p-0">
+    {% if adverse_reactions %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Reaction term</th><th>Category</th><th class="num">Reports</th><th class="num">PRR</th><th>Signal</th></tr>
+          </thead>
+          <tbody>
+            {% for reaction in adverse_reactions %}
+              <tr>
+                <td>{{ reaction.reaction_term }}</td>
+                <td><span class="badge badge-muted">{{ reaction.get_reaction_category_display }}</span></td>
+                <td class="num">{{ reaction.report_count|intcomma }}</td>
+                <td class="num">{% if reaction.prr %}{{ reaction.prr|floatformat:2 }}{% else %}—{% endif %}</td>
+                <td>
+                  {% if reaction.is_signal %}
+                    <span class="badge badge-warn">Signal</span>
+                  {% else %}
+                    <span class="badge badge-muted">No</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-exclamation-diamond"></i>
+        <h3>No reaction records</h3>
+        <p class="small">Adverse event counts have not been imported for this drug (for example from FAERS / OpenFDA).</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-clipboard2-pulse"></i> Pharmacogenomic guidance</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ pgx_guidelines|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if pgx_guidelines %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Gene</th><th>Phenotype</th><th>Evidence</th><th>Recommendation</th></tr>
+          </thead>
+          <tbody>
+            {% for guideline in pgx_guidelines %}
+              <tr>
+                <td>
+                  <a class="mono" href="{% url 'diseases:gene_detail' guideline.gene.pk %}">{{ guideline.gene.symbol }}</a>
+                  {% if guideline.drug_name %}<div class="tiny dim">{{ guideline.drug_name }}</div>{% endif %}
+                </td>
+                <td class="small">{{ guideline.phenotype|default:"—" }}</td>
+                <td>
+                  {% if guideline.evidence_level == 'A' %}
+                    <span class="badge badge-danger">Level A</span>
+                  {% elif guideline.evidence_level == 'B' %}
+                    <span class="badge badge-warn">Level B</span>
+                  {% elif guideline.evidence_level == 'C' %}
+                    <span class="badge badge-info">Level C</span>
+                  {% elif guideline.evidence_level == 'D' %}
+                    <span class="badge badge-muted">Level D</span>
+                  {% else %}
+                    <span class="badge badge-muted">Not stated</span>
+                  {% endif %}
+                </td>
+                <td class="small">{{ guideline.recommendation|truncatechars:120 }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-clipboard2-pulse"></i>
+        <h3>No pharmacogenomic guidance</h3>
+        <p class="small">No curated gene–drug recommendations reference this drug. Import CPIC / PharmGKB guidance to populate this section.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="disclaimer">
+  <strong>Evidence vs. prediction.</strong> Documented indications and curated evidence are kept separate from model
+  predictions above. Prediction rows describe computed associations and must never be read as clinical proof. All values
+  are reproduced from imported records; missing identifiers are shown as “—”.
+</div>
+
+{% endblock %}

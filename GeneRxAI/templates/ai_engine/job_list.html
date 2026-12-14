@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Training jobs{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-list-check"></i> Models &amp; Reports</span>
+    <h1>Training jobs</h1>
+    <p>Every training run, its configuration and outcome. Blocked runs keep the exact reason rather than hiding it.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Model console</a>
+  </div>
+</div>
+
+<div class="alert alert-info mb-16">
+  <i class="bi bi-list-check"></i>
+  <div class="alert__body">
+    <strong>Every training run is recorded.</strong>
+    Each job stores its configuration, random seed, dataset snapshot and outcome. A <em>blocked</em>
+    job means the imported data was insufficient — the exact reason is kept in the job log rather than
+    being hidden.
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-list-check"></i> Jobs</h3>
+    <div class="card__spacer"></div>
+    <div class="flex flex-wrap gap-8">
+      <a class="btn btn-sm {% if not active_status %}btn-primary{% endif %}" href="{% url 'ai_engine:job_list' %}">All</a>
+      {% for value, label in statuses %}
+        <a class="btn btn-sm {% if active_status == value %}btn-primary{% endif %}" href="{% url 'ai_engine:job_list' %}?status={{ value }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card__body p-0">
+    {% if jobs %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th class="num">#</th><th>Model</th><th>Status</th><th>Mode</th><th class="num">Seed</th><th class="num">Duration</th><th>Requested by</th><th class="num">Created</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for job in jobs %}
+              <tr>
+                <td class="num">{{ job.pk }}</td>
+                <td><a href="{% url 'ai_engine:model_detail' job.model.slug %}">{{ job.model.name }}</a></td>
+                <td><span class="badge {% if job.status == 'succeeded' %}badge-ok{% elif job.status == 'failed' %}badge-danger{% elif job.status == 'blocked' %}badge-warn{% else %}badge-muted{% endif %}">{{ job.get_status_display }}</span></td>
+                <td class="tiny">{{ job.execution_mode }}</td>
+                <td class="num">{{ job.random_seed }}</td>
+                <td class="num tiny">{% if job.duration_seconds is not None %}{{ job.duration_seconds }}s{% else %}—{% endif %}</td>
+                <td class="tiny">{{ job.requested_by.display_name|default:"system" }}</td>
+                <td class="num tiny nowrap">{{ job.created_at|date:"Y-m-d H:i" }}</td>
+                <td class="text-right"><a class="btn btn-sm btn-ghost" href="{% url 'ai_engine:job_detail' job.pk %}">View</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-list-check"></i>
+        <h3>No training jobs</h3>
+        <p>Train a model from the AI Models console or the command line; each run will be logged here with its configuration and outcome.</p>
+        <a class="btn btn-sm" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Open the model console</a>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+    <div class="card__foot flex items-center justify-between flex-wrap gap-8">
+      <span class="small dim">Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count|intcomma }}</span>
+      <div class="flex gap-8">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-sm" href="?status={{ active_status }}&amp;page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i> Prev</a>
+        {% endif %}
+        <span class="btn btn-sm disabled">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn btn-sm" href="?status={{ active_status }}&amp;page={{ page_obj.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

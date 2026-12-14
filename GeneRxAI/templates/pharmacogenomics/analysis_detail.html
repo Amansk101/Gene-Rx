@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block title %}{{ analysis.drug_name_input|default:"Pharmacogenomic analysis" }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-person-badge"></i> Pharmacogenomic analysis</span>
+    <h1>{{ analysis.drug_name_input|default:"Untitled drug" }}</h1>
+    <p>{{ analysis.profile.name }} · created {{ analysis.created_at|date:"M j, Y H:i" }}</p>
+    <div class="flex items-center gap-8 flex-wrap mt-8">
+      <span class="badge badge-info">{{ analysis.profile.name }}</span>
+      <span class="badge badge-muted">{{ findings|length }} gene{{ findings|length|pluralize }}</span>
+      {% if analysis.drug %}
+        <a class="badge badge-teal" href="{% url 'drugs:detail' analysis.drug.pk %}">
+          Linked: {{ analysis.drug.name }}
+        </a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-sm btn-primary" href="{% url 'reports:module_report' %}?kind=pharmacogenomics&amp;pk={{ analysis.pk }}">
+      <i class="bi bi-file-earmark-pdf"></i> Download report
+    </a>
+    <a class="btn btn-sm btn-ghost" href="{% url 'pharmacogenomics:analyzer' %}">
+      <i class="bi bi-arrow-left"></i> New analysis
+    </a>
+    <a class="btn btn-sm btn-ghost" href="{% url 'pharmacogenomics:history' %}">
+      <i class="bi bi-clock-history"></i> History
+    </a>
+    <a class="btn btn-sm btn-ghost" href="{% url 'reports:list' %}">
+      <i class="bi bi-file-earmark-pdf"></i> Reports
+    </a>
+  </div>
+</div>
+
+<div class="grid grid-2 mb-16">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-clipboard2-pulse"></i> Summary</h3></div>
+    <div class="card__body">
+      <p class="small mb-12">{{ analysis.summary }}</p>
+      <dl class="definition-list">
+        <dt>Genetic profile</dt>
+        <dd>{{ analysis.profile.name }}</dd>
+        <dt>Profile status</dt>
+        <dd><span class="badge badge-muted">{{ analysis.profile.get_status_display }}</span></dd>
+        <dt>Drug input</dt>
+        <dd>{{ analysis.drug_name_input|default:"—" }}</dd>
+        <dt>Linked drug record</dt>
+        <dd>{{ analysis.drug.name|default:"—" }}</dd>
+        <dt>Genes analysed</dt>
+        <dd>{{ analysis.genes_analysed|join:", "|default:"—" }}</dd>
+        <dt>Created</dt>
+        <dd>{{ analysis.created_at|date:"M j, Y H:i" }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-diagram-3"></i> Method &amp; provenance</h3></div>
+    <div class="card__body">
+      <dl class="definition-list">
+        <dt>Method</dt>
+        <dd>{{ analysis.method_note|default:"Not recorded" }}</dd>
+        <dt>Coverage</dt>
+        <dd>{{ analysis.coverage_note|default:"—" }}</dd>
+        <dt>Model version</dt>
+        <dd>
+          {% if analysis.model_version %}
+            {{ analysis.model_version.model.name }} v{{ analysis.model_version.version }}
+            <div class="tiny dim">{{ analysis.model_version.algorithm }}</div>
+          {% else %}
+            No model version attached
+          {% endif %}
+        </dd>
+        <dt>Evidence records</dt>
+        <dd>{{ evidence|length }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+
+{% if analysis.drug.pubchem_cid %}
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-box"></i> Molecular structure</h3>
+      <div class="card__spacer"></div>
+      <span class="small dim">{{ analysis.drug.name }}</span>
+    </div>
+    <div class="card__body">
+      <div data-generx-viewer="molecule"
+           data-src="https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{{ analysis.drug.pubchem_cid }}/SDF?record_type=3d"
+           data-format="sdf"
+           data-style="stick"
+           data-height="340px"
+           data-caption="PubChem CID {{ analysis.drug.pubchem_cid }} · 3D conformer of {{ analysis.drug.name }}"
+           data-title="Three-dimensional structure of {{ analysis.drug.name }}"
+           data-legend="Carbon:#909090,Hydrogen:#f8fafc,Oxygen:#ff3b30,Nitrogen:#3b6bff"
+           data-fallback="PubChem did not return a 3D conformer for this compound."></div>
+      <p class="tiny dim mt-10 mb-0">3D conformer of the drug linked to this analysis, served live from PubChem. The structure is shown for reference only and is not evidence of a pharmacogenomic interaction.</p>
+    </div>
+  </div>
+{% endif %}
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-clipboard2-check"></i> Findings</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ findings|length }}</span>
+  </div>
+  <div class="card__body">
+    {% if findings %}
+      {% for finding in findings %}
+        <div class="card mb-16" style="background:var(--bg-elevated)">
+          <div class="card__head">
+            <h3 class="mb-0"><span class="mono">{{ finding.gene }}</span>{% if finding.gene_name %} <span class="small dim">{{ finding.gene_name }}</span>{% endif %}</h3>
+            <div class="card__spacer"></div>
+            {% if finding.status == "guidance_found" %}
+              {% if finding.drug_specific %}
+                <span class="badge badge-ok">Drug-specific guidance</span>
+              {% else %}
+                <span class="badge badge-warn">Not drug-specific</span>
+              {% endif %}
+            {% else %}
+              <span class="badge badge-danger">No guidance found</span>
+            {% endif %}
+            {% if finding.is_pharmacogene %}<span class="badge badge-info">Pharmacogene</span>{% endif %}
+          </div>
+          <div class="card__body">
+            <dl class="definition-list mb-16">
+              <dt>Observed diplotype</dt>
+              <dd class="mono">
+                {% if finding.diplotype %}{{ finding.diplotype }}
+                {% elif finding.diplotype_candidates %}{{ finding.diplotype_candidates|join:", " }}
+                {% else %}—{% endif %}
+              </dd>
+              <dt>Phenotype</dt>
+              <dd>{% if finding.phenotype %}{{ finding.phenotype }}{% else %}<span class="muted">Not assigned</span>{% endif %}</dd>
+              <dt>Activity score</dt>
+              <dd>{% if finding.activity_score is not None %}<span class="metric-pill"><span class="metric-pill__value">{{ finding.activity_score }}</span><span class="metric-pill__label">activity score</span></span>{% else %}<span class="muted">—</span>{% endif %}</dd>
+              <dt>Observed genotypes</dt>
+              <dd class="mono">{% if finding.observed.genotypes %}{{ finding.observed.genotypes|join:", " }}{% else %}—{% endif %}</dd>
+              <dt>Observed alleles</dt>
+              <dd class="mono">{% if finding.observed.alleles %}{{ finding.observed.alleles|join:", " }}{% else %}—{% endif %}</dd>
+              <dt>Variant calls</dt>
+              <dd>{{ finding.observed.variant_count }} ({{ finding.observed.recognised_count }} recognised)</dd>
+            </dl>
+
+            {% if finding.guidance %}
+              {% for item in finding.guidance %}
+                <div class="evidence mb-12">
+                  <div class="flex items-center gap-8 flex-wrap mb-4">
+                    {% if item.evidence_level == 'A' %}
+                      <span class="badge badge-danger">Level A</span>
+                    {% elif item.evidence_level == 'B' %}
+                      <span class="badge badge-warn">Level B</span>
+                    {% elif item.evidence_level == 'C' %}
+                      <span class="badge badge-info">Level C</span>
+                    {% elif item.evidence_level == 'D' %}
+                      <span class="badge badge-muted">Level D</span>
+                    {% else %}
+                      <span class="badge badge-muted">Level not stated</span>
+                    {% endif %}
+                    <span class="badge badge-violet">{{ item.source|default:"source not stated" }}</span>
+                    {% if item.phenotype %}<span class="badge badge-teal">{{ item.phenotype }}</span>{% endif %}
+                    {% if item.phenotype_match %}<span class="badge badge-ok">Matches observed phenotype</span>{% endif %}
+                    <span class="tiny dim">{{ item.drug_name }}</span>
+                  </div>
+                  <p class="small mb-4"><strong>{{ item.recommendation }}</strong></p>
+                  {% if item.implication %}<p class="small muted mb-4">{{ item.implication }}</p>{% endif %}
+                  <div class="evidence__source">
+                    {% if item.source_url %}
+                      <a href="{{ item.source_url }}" target="_blank" rel="noopener">{{ item.source|default:item.source_url }}</a>
+                    {% else %}
+                      {{ item.source|default:"—" }}
+                    {% endif %}
+                    {% if item.source_guideline_id %} · ID {{ item.source_guideline_id }}{% endif %}
+                    {% if item.last_reviewed %} · reviewed {{ item.last_reviewed }}{% endif %}
+                    {% if item.citation %}<div class="tiny dim">{{ item.citation }}</div>{% endif %}
+                  </div>
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty">
+                <i class="bi bi-clipboard2-x"></i>
+                <h3>No guidance found</h3>
+                <p class="small">{{ finding.note }}</p>
+                <p class="tiny dim">
+                  Checked {{ finding.checked.guidelines_for_gene }} guideline row(s) for
+                  {{ finding.gene }}{% if finding.checked.drug %} against "{{ finding.checked.drug }}"{% endif %}.
+                </p>
+              </div>
+            {% endif %}
+
+            {% if finding.guidance and not finding.drug_specific %}
+              <div class="disclaimer"><strong>Not drug-specific.</strong> {{ finding.note }}</div>
+            {% elif finding.guidance and not finding.phenotype %}
+              <div class="disclaimer">{{ finding.note }}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-clipboard2-check"></i>
+        <h3>No genes analysed</h3>
+        <p class="small">No variant call in this profile could be mapped to a known gene, so no findings were produced.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-link-45deg"></i> Evidence</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ evidence|length }}</span>
+  </div>
+  <div class="card__body">
+    {% if evidence %}
+      {% for entry in evidence %}
+        <div class="evidence">
+          <div class="flex items-center gap-8 flex-wrap mb-4">
+            {% if entry.gene %}<span class="badge badge-teal mono">{{ entry.gene }}</span>{% endif %}
+            {% if entry.kind == "model_signal" %}
+              <span class="badge badge-violet">Model signal</span>
+            {% elif entry.evidence_level == 'A' %}
+              <span class="badge badge-danger">Level A</span>
+            {% elif entry.evidence_level == 'B' %}
+              <span class="badge badge-warn">Level B</span>
+            {% elif entry.evidence_level == 'C' %}
+              <span class="badge badge-info">Level C</span>
+            {% elif entry.evidence_level == 'D' %}
+              <span class="badge badge-muted">Level D</span>
+            {% else %}
+              <span class="badge badge-muted">Not stated</span>
+            {% endif %}
+            {% if entry.phenotype %}<span class="badge badge-info">{{ entry.phenotype }}</span>{% endif %}
+            {% if entry.drug_name %}<span class="tiny dim">{{ entry.drug_name }}</span>{% endif %}
+          </div>
+          <p class="small mb-4">{{ entry.snippet|default:"—"|truncatechars:220 }}</p>
+          <div class="evidence__source">
+            {% if entry.url %}
+              <a href="{{ entry.url }}" target="_blank" rel="noopener">{{ entry.source|default:entry.url }}</a>
+            {% else %}
+              {{ entry.source|default:"—" }}
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-journal"></i>
+        <h3>No evidence records</h3>
+        <p class="small">No published guidance matched this profile and drug, so no evidence rows were recorded.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if model_signal %}
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-cpu"></i> Secondary model signal</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-violet">Model prediction — not clinical guidance</span>
+    </div>
+    <div class="card__body">
+      <dl class="definition-list">
+        <dt>Model</dt><dd>{{ model_signal.model_name }} v{{ model_signal.model_version }}</dd>
+        <dt>Algorithm</dt><dd>{{ model_signal.algorithm|default:"—" }}</dd>
+        <dt>Held-out metrics</dt><dd class="mono">{{ model_signal.metric_summary|default:"—" }}</dd>
+      </dl>
+      <p class="small muted mt-12 mb-0">{{ model_signal.snippet }}</p>
+      {% if model_signal.citation %}<p class="tiny dim mb-0">{{ model_signal.citation }}</p>{% endif %}
+    </div>
+  </div>
+{% endif %}
+
+{% if warnings %}
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-exclamation-triangle"></i> Warnings &amp; data-quality caveats</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-warn">{{ warnings|length }}</span>
+    </div>
+    <div class="card__body">
+      <ul class="small muted mb-0">
+        {% for warning in warnings %}
+          <li>{{ warning }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

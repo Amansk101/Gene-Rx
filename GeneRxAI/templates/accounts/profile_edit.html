@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Edit profile{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-pencil-square"></i> Account</span>
+    <h1>Edit profile</h1>
+    <p>Keep your research identity up to date. Changes are shared with collaborators according to your visibility preference.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{% url 'accounts:profile' %}"><i class="bi bi-arrow-left"></i> Back to profile</a>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-pencil-square"></i> Edit profile</h3></div>
+    <div class="card__body">
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="form-row">
+          <div class="form-group"><label class="form-label" for="{{ form.first_name.id_for_label }}">First name</label>{{ form.first_name }}{% for e in form.first_name.errors %}<div class="form-error">{{ e }}</div>{% endfor %}</div>
+          <div class="form-group"><label class="form-label" for="{{ form.last_name.id_for_label }}">Last name</label>{{ form.last_name }}{% for e in form.last_name.errors %}<div class="form-error">{{ e }}</div>{% endfor %}</div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label" for="{{ form.organization.id_for_label }}">Organization</label>{{ form.organization }}{% for e in form.organization.errors %}<div class="form-error">{{ e }}</div>{% endfor %}</div>
+          <div class="form-group"><label class="form-label" for="{{ form.position.id_for_label }}">Position</label>{{ form.position }}{% for e in form.position.errors %}<div class="form-error">{{ e }}</div>{% endfor %}</div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label" for="{{ form.orcid.id_for_label }}">ORCID</label>{{ form.orcid }}{% for e in form.orcid.errors %}<div class="form-error">{{ e }}</div>{% endfor %}</div>
+          <div class="form-group"><label class="form-label" for="{{ form.phone.id_for_label }}">Phone</label>{{ form.phone }}{% for e in form.phone.errors %}<div class="form-error">{{ e }}</div>{% endfor %}</div>
+        </div>
+        <div class="form-group"><label class="form-label" for="{{ form.bio.id_for_label }}">Bio</label>{{ form.bio }}{% for e in form.bio.errors %}<div class="form-error">{{ e }}</div>{% endfor %}</div>
+        <div class="flex gap-10 mt-8">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Save changes</button>
+          <a class="btn" href="{% url 'accounts:profile' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-lightbulb"></i> Profile tips</h3></div>
+    <div class="card__body">
+      <p class="small muted">A complete profile helps collaborators understand your research context. ORCID is used to attribute contributions in exported reports.</p>
+      <div class="disclaimer"><strong>Privacy.</strong> Genomic data you upload is stored separately from your profile and is access-controlled and audited.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

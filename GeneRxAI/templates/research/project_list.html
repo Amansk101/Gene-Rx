@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Research Workspace{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-journal-medical"></i> Research</span>
+    <h1>Research Workspace</h1>
+    <p>Test repurposing hypotheses, track saved analyses and keep structured notes.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-primary" href="{% url 'research:project_create' %}"><i class="bi bi-plus-lg"></i> New project</a>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-16">
+  {% for kpi in kpis %}
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi {{ kpi.icon }}"></i></span>
+      <div class="kpi__label">{{ kpi.label }}</div>
+      <div class="kpi__value">{{ kpi.value|intcomma }}</div>
+      <div class="kpi__meta">projects you can access</div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-funnel"></i> Search &amp; filter</h3></div>
+  <div class="card__body">
+    <form method="get" class="flex flex-wrap gap-12 items-center">
+      <div class="form-group mb-0 flex-1">
+        <label class="form-label" for="q">Search</label>
+        <input class="form-control" type="search" id="q" name="q" value="{{ query }}" placeholder="Title or objective…">
+      </div>
+      <div class="form-group mb-0 flex-1">
+        <label class="form-label" for="status">Status</label>
+        <select class="form-select" id="status" name="status">
+          <option value="">All statuses</option>
+          {% for value, label in statuses %}
+            <option value="{{ value }}" {% if value == active_status %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="flex gap-8">
+        <button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i> Apply</button>
+        <a class="btn" href="{% url 'research:project_list' %}">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if projects %}
+<div class="grid grid-3">
+  {% for project in projects %}
+    <div class="card">
+      <div class="card__head">
+        <h3 class="truncate"><a href="{% url 'research:project_detail' project.pk %}">{{ project.title }}</a></h3>
+        <div class="card__spacer"></div>
+        <span class="badge {% if project.status == 'active' %}badge-ok{% elif project.status == 'under_review' %}badge-warn{% elif project.status == 'completed' %}badge-teal{% elif project.status == 'archived' %}badge-muted{% else %}badge-info{% endif %}">{{ project.get_status_display }}</span>
+      </div>
+      <div class="card__body">
+        <p class="small muted">{{ project.objective|default:"No objective recorded yet."|truncatechars:150 }}</p>
+        <div class="flex flex-wrap gap-8 mb-12">
+          <span class="badge badge-muted"><i class="bi bi-graph-up"></i> {{ project.analysis_count|intcomma }} analyses</span>
+          <span class="badge badge-muted"><i class="bi bi-file-earmark-pdf"></i> {{ project.report_count|intcomma }} reports</span>
+          <span class="badge badge-muted"><i class="bi bi-journal-text"></i> {{ project.notes.count|intcomma }} notes</span>
+        </div>
+        {% if project.tags %}
+          <div class="flex flex-wrap gap-6">
+            {% for tag in project.tags %}<span class="badge badge-violet">{{ tag }}</span>{% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      <div class="card__foot flex justify-between items-center">
+        <span class="tiny dim">Updated {{ project.updated_at|date:"M j, Y" }}</span>
+        <div class="flex items-center gap-8">
+          {% if project.is_private %}<span class="badge badge-muted"><i class="bi bi-lock"></i> Private</span>{% endif %}
+          <a class="btn btn-sm btn-ghost" href="{% url 'research:project_detail' project.pk %}">Open <i class="bi bi-arrow-right"></i></a>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty">
+    <i class="bi bi-journal-medical"></i>
+    <h3>No projects yet</h3>
+    <p class="small">Create your first research project to organise analyses, notes and reports.</p>
+    <a class="btn btn-primary" href="{% url 'research:project_create' %}"><i class="bi bi-plus-lg"></i> New project</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

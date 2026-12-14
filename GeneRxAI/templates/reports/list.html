@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-file-earmark-pdf"></i> Reports</span>
+    <h1>Reports</h1>
+    <p>{{ total_count|intcomma }} report{{ total_count|pluralize }} generated from your saved analyses.</p>
+  </div>
+  <div class="page-head__actions">
+    {% if total_count %}
+      <a class="btn" href="{% url 'reports:download_all' %}{% if active_type %}?type={{ active_type }}{% endif %}"><i class="bi bi-file-earmark-zip"></i> Download all</a>
+    {% endif %}
+    <a class="btn btn-primary" href="{% url 'reports:generate' %}"><i class="bi bi-file-earmark-plus"></i> Generate report</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-funnel"></i> Filter</h3></div>
+  <div class="card__body">
+    <form method="get" class="flex flex-wrap gap-12 items-center">
+      <div class="form-group mb-0 flex-1">
+        <label class="form-label" for="type">Report type</label>
+        <select class="form-select" id="type" name="type">
+          <option value="">All types</option>
+          {% for value, label in report_types %}
+            <option value="{{ value }}" {% if value == active_type %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="flex gap-8">
+        <button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i> Filter</button>
+        <a class="btn" href="{% url 'reports:list' %}">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-file-earmark-text"></i> Generated reports</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ total_count|intcomma }} total</span>
+  </div>
+  <div class="card__body p-0">
+    {% if reports %}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Report</th><th>Type</th><th>Status</th><th>Source</th><th class="num">Created</th><th></th></tr></thead>
+        <tbody>
+        {% for report in reports %}
+          <tr>
+            <td><a href="{% url 'reports:detail' report.pk %}">{{ report.title|truncatechars:54 }}</a></td>
+            <td><span class="badge badge-info">{{ report.get_report_type_display }}</span></td>
+            <td><span class="badge {% if report.status == 'ready' %}badge-ok{% elif report.status == 'failed' %}badge-danger{% else %}badge-warn{% endif %}">{{ report.status }}</span></td>
+            <td class="tiny muted">
+              {% if report.analysis %}{{ report.analysis.title|truncatechars:40 }}
+              {% elif report.model_version %}{{ report.model_version }}
+              {% else %}—{% endif %}
+            </td>
+            <td class="num tiny muted">{{ report.created_at|date:"M j, Y H:i" }}</td>
+            <td class="text-right">
+              {% if report.file %}<a class="btn btn-sm btn-ghost" href="{% url 'reports:download' report.pk %}"><i class="bi bi-download"></i> Download</a>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-file-earmark-pdf"></i>
+        <h3>No reports yet</h3>
+        <p class="small">Generate a PDF report from one of your saved analyses.</p>
+        <a class="btn btn-primary" href="{% url 'reports:generate' %}"><i class="bi bi-file-earmark-plus"></i> Generate report</a>
+      </div>
+    {% endif %}
+  </div>
+  {% if page_obj.paginator.num_pages > 1 %}
+    <div class="card__foot flex justify-between items-center">
+      <span class="small muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      <div class="flex gap-8">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-sm" href="?page={{ page_obj.previous_page_number }}{% if active_type %}&type={{ active_type }}{% endif %}">Previous</a>
+        {% endif %}
+        {% if page_obj.has_next %}
+          <a class="btn btn-sm" href="?page={{ page_obj.next_page_number }}{% if active_type %}&type={{ active_type }}{% endif %}">Next</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

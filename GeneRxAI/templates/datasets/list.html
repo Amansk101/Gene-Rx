@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Datasets{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-database"></i> Data registry</span>
+    <h1>Biomedical datasets</h1>
+    <p>Registry of public biomedical sources and their import history — every record is imported from a real
+      provider, never fabricated, guessed or filled in.</p>
+  </div>
+  <div class="page-head__actions">
+    {% if can_manage %}
+      <form method="post" action="{% url 'datasets:list' %}">
+        {% csrf_token %}
+        <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat"></i> Register sources</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-4 mb-16">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-database"></i></span>
+    <div class="kpi__label">Datasets</div>
+    <div class="kpi__value">{{ total_datasets|intcomma }}</div>
+    <div class="kpi__meta">registered sources</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-check2-circle"></i></span>
+    <div class="kpi__label">Ready versions</div>
+    <div class="kpi__value">{{ ready_versions|intcomma }}</div>
+    <div class="kpi__meta">ready or partial imports</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-files"></i></span>
+    <div class="kpi__label">Records imported</div>
+    <div class="kpi__value">{{ total_records|intcomma }}</div>
+    <div class="kpi__meta">across all versions</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-plug"></i></span>
+    <div class="kpi__label">Sources unavailable</div>
+    <div class="kpi__value">{{ unavailable|intcomma }}</div>
+    <div class="kpi__meta">upstream unreachable</div>
+  </div>
+</div>
+
+<div class="disclaimer mb-16">
+  <strong>Public biomedical sources only.</strong>
+  Every dataset in this registry is imported from a public biomedical provider (for example OpenFDA,
+  Open Targets, RxNorm, PubChem, ChEMBL or PubMed). A version whose status is
+  <em>Source unavailable</em> means the upstream provider could not be reached during the last import
+  attempt — the platform records the failure and never fabricates, guesses or fills in dataset content.
+  Always review a dataset's import history before relying on it.
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-terminal"></i> How to import</h3>
+  </div>
+  <div class="card__body">
+    <p class="small muted">Dataset ingestion is an operator-run, reproducible process. Register the known
+      providers once, then import each source individually:</p>
+    <pre>python manage.py register_sources</pre>
+    <pre>python manage.py import_biomedical_data --source &lt;name&gt;</pre>
+    {% if not can_manage %}
+      <p class="tiny dim">Your role does not include the <span class="mono">manage_datasets</span> capability,
+        so the registration action is not available to you.</p>
+    {% endif %}
+
+    <div class="divider"></div>
+
+    <h3 class="mb-8"><i class="bi bi-hdd-network"></i> Configured provider endpoints</h3>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Provider</th><th>Endpoint</th><th>Credentials</th></tr>
+        </thead>
+        <tbody>
+          {% for p in providers %}
+            <tr>
+              <td>{{ p.label }}</td>
+              <td class="mono tiny truncate">{{ p.endpoint|default:"—" }}</td>
+              <td>
+                {% if p.api_key_set %}
+                  <span class="badge badge-ok">API key set</span>
+                {% else %}
+                  <span class="badge badge-muted">no key</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="small muted">No external providers configured.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="flex flex-wrap items-center gap-8 mb-12">
+  <a class="btn btn-sm {% if not kind %}btn-primary{% else %}btn-ghost{% endif %}"
+     href="{% url 'datasets:list' %}">All <span class="badge badge-muted">{{ total_datasets }}</span></a>
+  {% for k in kinds %}
+    <a class="btn btn-sm {% if kind == k.value %}btn-primary{% else %}btn-ghost{% endif %}"
+       href="{% url 'datasets:list' %}?kind={{ k.value }}">{{ k.label }} <span class="badge badge-muted">{{ k.count }}</span></a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-table"></i> Registered datasets</h3>
+    <div class="card__spacer"></div>
+    <span class="small muted">{{ rows|length }} shown</span>
+  </div>
+  <div class="card__body p-0">
+    {% if rows %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Dataset</th><th>Kind</th><th>Provider</th><th>Licence</th>
+              <th>Active</th><th class="num">Records</th><th>Latest version</th>
+              <th>Status</th><th>Retrieved</th><th>Checksum</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% with d=row.dataset v=row.latest %}
+              <tr>
+                <td><a href="{% url 'datasets:detail' d.slug %}">{{ d.name }}</a></td>
+                <td><span class="badge badge-violet">{{ d.get_kind_display }}</span></td>
+                <td class="small">{{ d.provider }}</td>
+                <td class="small">
+                  {% if d.license_url %}
+                    <a href="{{ d.license_url }}" target="_blank" rel="noopener">{{ d.license_name|default:"Licence" }}</a>
+                  {% else %}
+                    {{ d.license_name|default:"—" }}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if d.is_active %}<span class="badge badge-ok">Active</span>
+                  {% else %}<span class="badge badge-muted">Inactive</span>{% endif %}
+                </td>
+                <td class="num">{% if v %}{{ v.record_count|intcomma }}{% else %}0{% endif %}</td>
+                <td class="mono tiny">{{ v.version|default:"—" }}</td>
+                <td>
+                  {% if not v %}
+                    <span class="dim">—</span>
+                  {% elif v.status == 'ready' %}<span class="badge badge-ok">Ready</span>
+                  {% elif v.status == 'partial' %}<span class="badge badge-warn">Imported with errors</span>
+                  {% elif v.status == 'failed' %}<span class="badge badge-danger">Failed</span>
+                  {% elif v.status == 'unavailable' %}<span class="badge badge-muted">Source unavailable</span>
+                  {% elif v.status == 'importing' %}<span class="badge badge-info">Importing</span>
+                  {% else %}<span class="badge badge-info">Registered</span>{% endif %}
+                </td>
+                <td class="tiny muted">{{ v.retrieved_at|date:"Y-m-d H:i"|default:"—" }}</td>
+                <td class="mono tiny truncate" style="max-width:130px">{{ v.checksum_sha256|default:"—" }}</td>
+              </tr>
+              {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-database"></i>
+        <h3>No datasets registered</h3>
+        <p class="small">Run <span class="mono">python manage.py register_sources</span> to seed the provider catalogue.</p>
+        {% if can_manage %}
+          <form method="post" action="{% url 'datasets:list' %}">
+            {% csrf_token %}
+            <button class="btn btn-primary" type="submit"><i class="bi bi-arrow-repeat"></i> Register sources</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

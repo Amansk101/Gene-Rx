@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-person-badge"></i> Account</span>
+    <h1>My profile</h1>
+    <p>Your research identity, the capabilities granted by your role, and recent account activity.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'accounts:settings' %}"><i class="bi bi-sliders"></i> Settings</a>
+    <a class="btn btn-primary" href="{% url 'accounts:profile_edit' %}"><i class="bi bi-pencil"></i> Edit profile</a>
+  </div>
+</div>
+
+<div class="grid grid-3">
+  <div class="card span-2">
+    <div class="card__head">
+      <h3><i class="bi bi-person"></i> Profile</h3>
+      <div class="card__spacer"></div>
+      <span class="tiny dim">Read-only facts</span>
+    </div>
+    <div class="card__body">
+      <div class="flex items-center gap-16 mb-16">
+        <span class="avatar avatar-lg">{{ profile_user.initials }}</span>
+        <div>
+          <h2 class="mb-0">{{ profile_user.display_name }}</h2>
+          <div class="muted small">{{ profile_user.email }}</div>
+          <span class="badge badge-teal mt-4">{{ profile_user.get_role_display }}</span>
+          {% if profile_user.is_email_verified %}
+            <span class="badge badge-ok mt-4"><i class="bi bi-patch-check"></i> Email verified</span>
+          {% else %}
+            <span class="badge badge-warn mt-4"><i class="bi bi-exclamation-triangle"></i> Email unverified</span>
+          {% endif %}
+        </div>
+      </div>
+      <dl class="definition-list">
+        <dt>Username</dt><dd class="mono">{{ profile_user.username }}</dd>
+        <dt>Organization</dt><dd>{{ profile_user.organization|default:"—" }}</dd>
+        <dt>Position</dt><dd>{{ profile_user.position|default:"—" }}</dd>
+        <dt>ORCID</dt><dd>{{ profile_user.orcid|default:"—" }}</dd>
+        <dt>Phone</dt><dd>{{ profile_user.phone|default:"—" }}</dd>
+        <dt>Joined</dt><dd>{{ profile_user.created_at|date:"Y-m-d"|default:profile_user.date_joined|date:"Y-m-d" }}</dd>
+        <dt>Last sign-in</dt><dd>{{ profile_user.last_login|date:"Y-m-d H:i"|default:"—" }}{% if profile_user.last_login_ip %} · {{ profile_user.last_login_ip }}{% endif %}</dd>
+        <dt>Bio</dt><dd>{{ profile_user.bio|linebreaksbr|default:"—" }}</dd>
+      </dl>
+      {% if not profile_user.is_email_verified %}
+        <form method="post" action="{% url 'accounts:resend_verification' %}" class="mt-16">
+          {% csrf_token %}
+          <button class="btn" type="submit"><i class="bi bi-envelope"></i> Resend verification email</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-shield-check"></i> Capabilities</h3></div>
+    <div class="card__body">
+      <p class="small muted">Your role grants the following platform capabilities.</p>
+      <div class="flex flex-wrap gap-8">
+        {% for cap in capabilities %}
+          <span class="badge badge-info">{{ cap }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card span-2">
+    <div class="card__head"><h3><i class="bi bi-clock-history"></i> Recent activity</h3></div>
+    <div class="card__body">
+      {% if activities %}
+        <div class="timeline">
+          {% for activity in activities %}
+            <div class="timeline__item">
+              <div><strong>{{ activity.get_action_display }}</strong> <span class="muted small">{{ activity.description }}</span></div>
+              <div class="tiny dim">{{ activity.created_at|date:"Y-m-d H:i" }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty"><i class="bi bi-clock-history"></i><h3>No activity yet</h3><p class="small">Your recent actions will appear here.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

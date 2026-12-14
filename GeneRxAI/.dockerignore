@@ -1,0 +1,23 @@
+# Version control / editor
+.git
+.gitignore
+.idea
+.vscode
+
+# Local environment & data (never ship these into the image)
+.env
+db.sqlite3
+db.sqlite3-journal
+logs/
+media/
+staticfiles/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Local tooling scratch
+*.log
+_schema_probe.py

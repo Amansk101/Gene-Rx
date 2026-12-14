@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ dataset.name }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-database"></i> Dataset</span>
+    <h1>{{ dataset.name }}</h1>
+    <p>Registered {{ dataset.get_kind_display|lower }} source from {{ dataset.provider }}{% if not dataset.is_active %} · currently inactive{% endif %}.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-sm btn-ghost" href="{% url 'datasets:list' %}"><i class="bi bi-arrow-left"></i> All datasets</a>
+    <button class="btn btn-sm btn-primary" data-modal-open="import-modal" type="button">
+      <i class="bi bi-terminal"></i> Import command
+    </button>
+  </div>
+</div>
+
+<div class="grid grid-2 mb-16">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-info-circle"></i> Dataset metadata</h3></div>
+    <div class="card__body">
+      <dl class="definition-list">
+        <dt>Name</dt><dd>{{ dataset.name }}</dd>
+        <dt>Slug</dt><dd class="mono">{{ dataset.slug }}</dd>
+        <dt>Kind</dt><dd><span class="badge badge-violet">{{ dataset.get_kind_display }}</span></dd>
+        <dt>Provider</dt><dd>{{ dataset.provider }}</dd>
+        <dt>Status</dt>
+        <dd>
+          {% if dataset.is_active %}<span class="badge badge-ok">Active</span>
+          {% else %}<span class="badge badge-muted">Inactive</span>{% endif %}
+        </dd>
+        <dt>Source URL</dt>
+        <dd>
+          {% if dataset.source_url %}
+            <a href="{{ dataset.source_url }}" target="_blank" rel="noopener" class="truncate">{{ dataset.source_url }}</a>
+          {% else %}—{% endif %}
+        </dd>
+        <dt>Licence</dt>
+        <dd>
+          {% if dataset.license_url %}
+            <a href="{{ dataset.license_url }}" target="_blank" rel="noopener">{{ dataset.license_name|default:dataset.license_url }}</a>
+          {% else %}
+            {{ dataset.license_name|default:"—" }}
+          {% endif %}
+        </dd>
+        <dt>Requires credentials</dt>
+        <dd>
+          {% if dataset.requires_credentials %}<span class="badge badge-warn">Yes</span>
+          {% else %}<span class="badge badge-muted">No</span>{% endif %}
+        </dd>
+        <dt>Credential env var</dt><dd class="mono">{{ dataset.credential_env_var|default:"—" }}</dd>
+        <dt>Created</dt><dd class="tiny muted">{{ dataset.created_at|date:"Y-m-d H:i" }}</dd>
+        <dt>Updated</dt><dd class="tiny muted">{{ dataset.updated_at|date:"Y-m-d H:i" }}</dd>
+      </dl>
+      {% if dataset.description %}
+        <div class="divider"></div>
+        <p class="small muted mb-0">{{ dataset.description }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-terminal"></i> Import this dataset</h3></div>
+    <div class="card__body">
+      <p class="small muted">Run the operator command below to import this source into the registry:</p>
+      <pre>{{ import_command }}</pre>
+      <button class="btn btn-sm btn-ghost" type="button" data-copy="{{ import_command }}">
+        <i class="bi bi-clipboard"></i> Copy
+      </button>
+      {% if dataset.requires_credentials %}
+        <div class="disclaimer mt-16">
+          <strong>Credentials required.</strong> Set the environment variable
+          <span class="mono">{{ dataset.credential_env_var|default:"—" }}</span> before importing this source.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="flex items-center justify-between mb-8">
+  <h3><i class="bi bi-clock-history"></i> Versions &amp; import history</h3>
+  <span class="small muted">{{ versions|length }} version{{ versions|length|pluralize }}</span>
+</div>
+
+{% if versions %}
+  {% for version in versions %}
+    <div class="card mb-16">
+      <div class="card__head">
+        <h3><i class="bi bi-layers"></i> {{ dataset.name }} v{{ version.version }}</h3>
+        {% if version.status == 'ready' %}<span class="badge badge-ok">Ready</span>
+        {% elif version.status == 'partial' %}<span class="badge badge-warn">Imported with errors</span>
+        {% elif version.status == 'failed' %}<span class="badge badge-danger">Failed</span>
+        {% elif version.status == 'unavailable' %}<span class="badge badge-muted">Source unavailable</span>
+        {% elif version.status == 'importing' %}<span class="badge badge-info">Importing</span>
+        {% else %}<span class="badge badge-info">Registered</span>{% endif %}
+        <div class="card__spacer"></div>
+        <span class="badge badge-info">{{ version.record_count|intcomma }} records</span>
+      </div>
+      <div class="card__body">
+        <dl class="definition-list">
+          <dt>Status</dt>
+          <dd>{{ version.get_status_display }}</dd>
+          <dt>Records</dt><dd class="num">{{ version.record_count|intcomma }}</dd>
+          <dt>Retrieved</dt><dd class="tiny muted">{{ version.retrieved_at|date:"Y-m-d H:i:s"|default:"—" }}</dd>
+          <dt>Remote URL</dt>
+          <dd>
+            {% if version.remote_url %}
+              <a href="{{ version.remote_url }}" target="_blank" rel="noopener" class="truncate">{{ version.remote_url }}</a>
+            {% else %}—{% endif %}
+          </dd>
+          <dt>Checksum (sha256)</dt><dd class="mono tiny">{{ version.checksum_sha256|default:"—" }}</dd>
+          <dt>Created</dt><dd class="tiny muted">{{ version.created_at|date:"Y-m-d H:i" }}</dd>
+        </dl>
+        {% if version.notes %}
+          <div class="divider"></div>
+          <p class="small muted mb-0">{{ version.notes }}</p>
+        {% endif %}
+        {% if version.schema_report_json %}
+          <div class="divider"></div>
+          <div class="small muted mb-8">Schema report</div>
+          <pre class="scroll-table">{{ version.schema_report_json }}</pre>
+        {% endif %}
+      </div>
+      <div class="card__head"><h3><i class="bi bi-list-columns-reverse"></i> Import logs</h3></div>
+      <div class="card__body p-0">
+        {% if version.import_logs.all %}
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Started</th><th>Finished</th><th>Status</th>
+                  <th class="num">Total</th><th class="num">Imported</th><th class="num">Skipped</th>
+                  <th class="num">Failed</th><th class="num">Dupes</th><th>Message</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for log in version.import_logs.all %}
+                  <tr>
+                    <td class="tiny muted">{{ log.started_at|date:"Y-m-d H:i" }}</td>
+                    <td class="tiny muted">{{ log.finished_at|date:"Y-m-d H:i"|default:"—" }}</td>
+                    <td>
+                      {% if log.status == 'succeeded' or log.status == 'success' or log.status == 'completed' %}<span class="badge badge-ok">{{ log.status }}</span>
+                      {% elif log.status == 'failed' or log.status == 'error' %}<span class="badge badge-danger">{{ log.status }}</span>
+                      {% elif log.status == 'partial' %}<span class="badge badge-warn">{{ log.status }}</span>
+                      {% else %}<span class="badge badge-info">{{ log.status }}</span>{% endif %}
+                    </td>
+                    <td class="num">{{ log.rows_total|intcomma }}</td>
+                    <td class="num">{{ log.rows_imported|intcomma }}</td>
+                    <td class="num">{{ log.rows_skipped|intcomma }}</td>
+                    <td class="num">{{ log.rows_failed|intcomma }}</td>
+                    <td class="num">{{ log.duplicates_detected|intcomma }}</td>
+                    <td class="small">{{ log.message|default:"—" }}</td>
+                  </tr>
+                  {% if log.errors_json or log.missing_value_json %}
+                    <tr>
+                      <td colspan="9">
+                        {% if log.errors_json %}
+                          <div class="small muted mb-8">Errors</div>
+                          <pre class="scroll-table">{{ log.errors_json }}</pre>
+                        {% endif %}
+                        {% if log.missing_value_json %}
+                          <div class="small muted mt-8 mb-8">Missing-value report</div>
+                          <pre class="scroll-table">{{ log.missing_value_json }}</pre>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="empty">
+            <i class="bi bi-inboxes"></i>
+            <h3>No import logs</h3>
+            <p class="small">This version has not recorded an import attempt.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="card">
+    <div class="card__body">
+      <div class="empty">
+        <i class="bi bi-database"></i>
+        <h3>No versions yet</h3>
+        <p class="small">Run <span class="mono">import_biomedical_data --source {{ dataset.slug }}</span> to create the first snapshot.</p>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}
+
+{% block modals %}
+<div class="modal-backdrop" id="import-modal" role="dialog" aria-modal="true" aria-label="Import command">
+  <div class="modal">
+    <div class="modal__head">
+      <h3><i class="bi bi-terminal"></i> Import command</h3>
+      <div class="card__spacer"></div>
+      <button class="btn btn-ghost btn-sm" data-modal-close="import-modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="modal__body">
+      <p class="small muted">Register the source catalogue once, then import this dataset individually.
+        The slug below is this dataset's import name.</p>
+      <pre>python manage.py register_sources</pre>
+      <pre>{{ import_command }}</pre>
+    </div>
+    <div class="modal__foot">
+      <button class="btn btn-sm btn-ghost" type="button" data-copy="{{ import_command }}">
+        <i class="bi bi-clipboard"></i> Copy import command
+      </button>
+      <button class="btn btn-sm btn-primary" type="button" data-modal-close="import-modal">Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

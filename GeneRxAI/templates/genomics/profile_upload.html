@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Upload genetic profile{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-cloud-arrow-up"></i> Genomics</span>
+    <h1>Upload genetic profile</h1>
+    <p>Import a de-identified CSV, TSV or VCF variant file. Every call is matched against the curated catalogue to report coverage — nothing is inferred.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{% url 'genomics:profile_list' %}"><i class="bi bi-arrow-left"></i> Back to profiles</a>
+  </div>
+</div>
+
+<div class="alert alert-warning mb-16">
+  <i class="bi bi-shield-lock"></i>
+  <div class="alert__body">
+    <strong>Sensitive data.</strong> Genomic data is protected personal information. Upload only
+    <strong>de-identified</strong> material you are authorised to process, and never include names,
+    MRNs or other identifiers. GeneRx AI reports catalogue coverage only and provides
+    <strong>no clinical interpretation</strong>.
+  </div>
+</div>
+
+<div class="grid grid-2 mb-16">
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-cloud-arrow-up"></i> Upload a genetic profile</h3>
+    </div>
+    <div class="card__body">
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger"><i class="bi bi-exclamation-octagon"></i><div class="alert__body">{{ form.non_field_errors }}</div></div>
+        {% endif %}
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.name.id_for_label }}">Profile name <span class="req">*</span></label>
+          {{ form.name }}
+          {% for e in form.name.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
+          {{ form.description }}
+          {% if form.description.help_text %}<div class="form-text">{{ form.description.help_text }}</div>{% endif %}
+          {% for e in form.description.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.source_type.id_for_label }}">Source type</label>
+          {{ form.source_type }}
+          {% for e in form.source_type.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.upload.id_for_label }}">Variant file <span class="req">*</span></label>
+          <div class="dropzone" data-dropzone="#{{ form.upload.id_for_label }}">
+            <i class="bi bi-file-earmark-arrow-up"></i>
+            <div><strong>Click or drop a file here</strong></div>
+            <div class="small dim" data-file-label>No file selected</div>
+          </div>
+          <div class="mt-8">{{ form.upload }}</div>
+          <div class="form-text">
+            Accepted formats: CSV, TSV or VCF (optionally gzip-compressed). Maximum size {{ max_upload_mb }} MB.
+            Extensions allowed: <span class="mono">{{ allowed_extensions }}</span>.
+          </div>
+          {% for e in form.upload.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-check" for="{{ form.consent_confirmed.id_for_label }}">
+            {{ form.consent_confirmed }}
+            <span>I confirm consent / de-identification</span>
+          </label>
+          {% if form.consent_confirmed.help_text %}<div class="form-text">{{ form.consent_confirmed.help_text }}</div>{% endif %}
+          {% for e in form.consent_confirmed.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="flex gap-12 mt-8 flex-wrap">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-upload"></i> Upload &amp; parse</button>
+          <a class="btn" href="{% url 'genomics:profile_list' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-lightbulb"></i> File guidance</h3></div>
+    <div class="card__body">
+      <p class="small muted">Column names are matched case-insensitively and tolerant of common
+        alternates. Header rows are required for CSV / TSV.</p>
+      <div class="definition-list">
+        <dt>gene</dt><dd class="mono">gene, gene_symbol, symbol</dd>
+        <dt>rsid</dt><dd class="mono">rsid, rs_id, dbsnp</dd>
+        <dt>allele</dt><dd class="mono">allele, allele_name, diplotype</dd>
+        <dt>genotype</dt><dd class="mono">genotype, gt, call</dd>
+        <dt>quality</dt><dd class="mono">quality, qual, confidence</dd>
+        <dt>chromosome</dt><dd class="mono">chromosome, chrom, chr</dd>
+        <dt>position</dt><dd class="mono">position, pos, bp</dd>
+      </div>
+      <div class="divider"></div>
+      <p class="small muted mb-0">
+        <strong>VCF</strong> files are parsed directly: meta (<span class="mono">##</span>) lines are skipped,
+        the <span class="mono">#CHROM</span> header is read, the rsID is taken from the <span class="mono">ID</span>
+        column and the genotype from the first sample's <span class="mono">GT</span>.
+      </p>
+      <div class="divider"></div>
+      <div class="disclaimer">
+        <strong>What happens next.</strong> Every call is matched against the curated catalogue by rsID,
+        then allele name, then gene + name. Unmatched calls are stored verbatim and counted as unrecognised;
+        nothing is inferred.
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}System configuration{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-sliders"></i> Administration</span>
+    <h1>System configuration</h1>
+    <p>Operator-editable, non-secret settings stored in the database and read live by the platform.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'administration:audit_log' %}"><i class="bi bi-journal-text"></i> Audit log</a>
+    <a class="btn btn-ghost" href="{% url 'administration:retention' %}"><i class="bi bi-hourglass-split"></i> Retention</a>
+  </div>
+</div>
+
+<div class="disclaimer mb-16">
+  <strong>Non-secret configuration only.</strong>
+  Values stored here are operator-editable and, when marked public, may be exposed to templates.
+  Never store credentials, API keys or secrets in this table — those belong in environment variables.
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-plus-circle"></i> Create a new configuration key</h3></div>
+  <div class="card__body">
+    <form method="post" action="{% url 'administration:config' %}">
+      {% csrf_token %}
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="key">Key <span class="req">*</span></label>
+          <input class="form-control mono" type="text" id="key" name="key" required placeholder="e.g. analysis.max_results">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="value_type">Value type</label>
+          <select class="form-select" id="value_type" name="value_type">
+            {% for value, label in value_types %}
+              <option value="{{ value }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="value">Initial value</label>
+          <input class="form-control" type="text" id="value" name="value" placeholder="value">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="description">Description</label>
+          <input class="form-control" type="text" id="description" name="description" placeholder="what this key controls">
+        </div>
+      </div>
+      <div class="form-check mb-16">
+        <input type="checkbox" id="is_public" name="is_public">
+        <label for="is_public">Public — safe to expose to non-staff templates</label>
+      </div>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Create key</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-sliders"></i> Configuration keys</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ configs|length }} key{{ configs|length|pluralize }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if configs %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Key</th><th>Type</th><th>Value</th><th>Visibility</th><th>Description</th><th>Updated</th></tr>
+          </thead>
+          <tbody>
+            {% for c in configs %}
+              <tr>
+                <td class="mono nowrap">{{ c.key }}</td>
+                <td><span class="badge badge-muted">{{ c.get_value_type_display }}</span></td>
+                <td>
+                  <form method="post" action="{% url 'administration:config' %}" class="flex items-center gap-8">
+                    {% csrf_token %}
+                    <input type="hidden" name="config_id" value="{{ c.pk }}">
+                    <input class="form-control" type="text" name="value" value="{{ c.value }}" aria-label="Value for {{ c.key }}">
+                    <button class="btn btn-sm btn-primary" type="submit" title="Save"><i class="bi bi-save"></i></button>
+                  </form>
+                </td>
+                <td>
+                  {% if c.is_public %}<span class="badge badge-ok">Public</span>
+                  {% else %}<span class="badge badge-muted">Private</span>{% endif %}
+                </td>
+                <td class="small muted">{{ c.description|default:"—" }}</td>
+                <td class="tiny muted nowrap">{{ c.updated_at|date:"Y-m-d H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-sliders"></i>
+        <h3>No configuration keys</h3>
+        <p>No keys have been defined yet. Use the create form above to add the first one.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

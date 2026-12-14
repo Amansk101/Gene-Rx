@@ -1,0 +1,93 @@
+{% extends "accounts/auth_base.html" %}
+{% block title %}Create account{% endblock %}
+
+{% block aside %}
+  <div class="eyebrow"><i class="bi bi-person-badge"></i> Choose your role</div>
+  <h1 class="auth-shell__title auth-shell__title--sm">Four roles, one evidence base</h1>
+  <p class="muted auth-shell__lead">
+    Roles determine which analyses, data and administrative functions you can access.
+    Every role starts with the core research tools.
+  </p>
+  <div class="flex flex-col gap-10 mt-16 auth-shell__lead">
+    <div class="card"><div class="card__body"><strong>Researcher</strong><p class="small muted mb-0">Run repurposing and pharmacogenomics analyses, manage projects.</p></div></div>
+    <div class="card"><div class="card__body"><strong>Biomedical Researcher</strong><p class="small muted mb-0">Everything above, plus genomic uploads and model training.</p></div></div>
+    <div class="card"><div class="card__body"><strong>Clinical Reviewer</strong><p class="small muted mb-0">Review analyses and access all genomic data for verification.</p></div></div>
+    <div class="card"><div class="card__body"><strong>Administrator</strong><p class="small muted mb-0">Granted by an existing administrator from the admin console.</p></div></div>
+  </div>
+{% endblock %}
+
+{% block back_href %}{% url 'core:landing' %}{% endblock %}
+{% block back_label %}Back to site{% endblock %}
+
+{% block card %}
+  <h2>Create your research account</h2>
+  <form method="post" novalidate class="mt-12">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger"><i class="bi bi-exclamation-octagon"></i><div class="alert__body">
+        {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+      </div></div>
+    {% endif %}
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.first_name.id_for_label }}">First name <span class="req">*</span></label>
+        {{ form.first_name }}{% for e in form.first_name.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.last_name.id_for_label }}">Last name <span class="req">*</span></label>
+        {{ form.last_name }}{% for e in form.last_name.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.username.id_for_label }}">Username <span class="req">*</span></label>
+      {{ form.username }}{% for e in form.username.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.email.id_for_label }}">Email <span class="req">*</span></label>
+      {{ form.email }}{% for e in form.email.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ form.role.id_for_label }}">Role <span class="req">*</span></label>
+      {{ form.role }}{% for e in form.role.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+      <div class="form-text">Administrator accounts are created by an existing administrator.</div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.organization.id_for_label }}">Organization</label>
+        {{ form.organization }}{% for e in form.organization.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.position.id_for_label }}">Position</label>
+        {{ form.position }}{% for e in form.position.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.password1.id_for_label }}">Password <span class="req">*</span></label>
+        <div class="password-field">
+          {{ form.password1 }}
+          <button class="password-field__toggle" type="button" data-password-toggle="{{ form.password1.id_for_label }}" aria-label="Show password">
+            <i class="bi bi-eye"></i>
+          </button>
+        </div>
+        {% for e in form.password1.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.password2.id_for_label }}">Confirm password <span class="req">*</span></label>
+        <div class="password-field">
+          {{ form.password2 }}
+          <button class="password-field__toggle" type="button" data-password-toggle="{{ form.password2.id_for_label }}" aria-label="Show password">
+            <i class="bi bi-eye"></i>
+          </button>
+        </div>
+        {% for e in form.password2.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-check">{{ form.acknowledge }} <span>{{ form.acknowledge.label }}</span></label>
+      {% for e in form.acknowledge.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+    </div>
+    <button class="btn btn-primary btn-block btn-lg" type="submit"><i class="bi bi-person-plus"></i> Create account</button>
+  </form>
+  <p class="mt-16 small muted">Already registered? <a href="{% url 'accounts:login' %}">Sign in</a></p>
+{% endblock %}

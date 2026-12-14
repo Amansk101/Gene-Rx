@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}{{ project.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-journal-medical"></i> Research project</span>
+    <h1>{{ project.title }}</h1>
+    <p>Owner {{ project.owner.display_name }} · Created {{ project.created_at|date:"M j, Y" }} · Updated {{ project.updated_at|date:"M j, Y H:i" }}</p>
+    <div class="flex items-center gap-8 flex-wrap mt-8">
+      <span class="badge {% if project.status == 'active' %}badge-ok{% elif project.status == 'under_review' %}badge-warn{% elif project.status == 'completed' %}badge-teal{% elif project.status == 'archived' %}badge-muted{% else %}badge-info{% endif %}">{{ project.get_status_display }}</span>
+      {% if project.is_private %}<span class="badge badge-muted"><i class="bi bi-lock"></i> Private</span>{% endif %}
+    </div>
+  </div>
+  <div class="page-head__actions">
+    {% if can_manage %}
+      <a class="btn btn-sm" href="{% url 'research:project_edit' project.pk %}"><i class="bi bi-pencil"></i> Edit</a>
+      <form method="post" action="{% url 'research:project_delete' project.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-danger" type="submit" data-confirm="Delete this project and all of its notes? This cannot be undone."><i class="bi bi-trash"></i> Delete</button>
+      </form>
+    {% endif %}
+    <a class="btn btn-sm btn-ghost" href="{% url 'research:project_list' %}"><i class="bi bi-arrow-left"></i> All projects</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-info-circle"></i> Overview</h3></div>
+  <div class="card__body">
+    <h4 class="small muted">Objective</h4>
+    <p>{{ project.objective|default:"No objective recorded." }}</p>
+    <h4 class="small muted">Description</h4>
+    <p>{{ project.description|default:"No description recorded." }}</p>
+    {% if project.tags %}
+      <div class="flex flex-wrap gap-6 mb-12">
+        {% for tag in project.tags %}<span class="badge badge-violet">{{ tag }}</span>{% endfor %}
+      </div>
+    {% endif %}
+    <div class="divider"></div>
+    <div class="grid grid-2">
+      <div>
+        <div class="small muted mb-8"><i class="bi bi-capsule"></i> Linked drugs</div>
+        {% if project.drugs.all %}
+          <div class="flex flex-wrap gap-6">
+            {% for drug in project.drugs.all %}<span class="badge badge-teal">{{ drug.name }}</span>{% endfor %}
+          </div>
+        {% else %}
+          <span class="small dim">None linked.</span>
+        {% endif %}
+      </div>
+      <div>
+        <div class="small muted mb-8"><i class="bi bi-activity"></i> Linked diseases</div>
+        {% if project.diseases.all %}
+          <div class="flex flex-wrap gap-6">
+            {% for disease in project.diseases.all %}<span class="badge badge-info">{{ disease.name }}</span>{% endfor %}
+          </div>
+        {% else %}
+          <span class="small dim">None linked.</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-graph-up-arrow"></i> Analyses</h3></div>
+  <div class="card__body p-0">
+    {% if analyses %}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Analysis</th><th>Type</th><th>Method</th><th class="num">Created</th><th></th></tr></thead>
+        <tbody>
+        {% for analysis in analyses %}
+          <tr>
+            <td>{{ analysis.title|truncatechars:60 }}</td>
+            <td><span class="badge badge-info">{{ analysis.get_analysis_type_display }}</span></td>
+            <td class="tiny muted">{{ analysis.method_note|default:"—"|truncatechars:42 }}</td>
+            <td class="num tiny muted">{{ analysis.created_at|date:"M j, Y H:i" }}</td>
+            <td class="text-right"><a class="btn btn-sm btn-ghost" href="{% url 'reports:generate' %}?analysis={{ analysis.id }}"><i class="bi bi-file-earmark-pdf"></i> Generate report</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    {% else %}
+      <div class="empty"><i class="bi bi-graph-up"></i><h3>No analyses yet</h3><p class="small">Run an analysis in one of the AI modules and save it to this project.</p></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2 mb-16">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-columns-gap"></i> Comparisons</h3></div>
+    <div class="card__body p-0">
+      {% if comparisons %}
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Comparison</th><th>Disease</th><th class="num">Created</th></tr></thead>
+          <tbody>
+          {% for comparison in comparisons %}
+            <tr>
+              <td>{{ comparison.title|default:"Untitled comparison" }}</td>
+              <td class="small muted">{{ comparison.disease.name|default:"—" }}</td>
+              <td class="num tiny muted">{{ comparison.created_at|date:"M j, Y" }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+      {% else %}
+        <div class="empty"><i class="bi bi-columns-gap"></i><h3>No comparisons</h3><p class="small">Saved candidate comparisons will appear here.</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-file-earmark-pdf"></i> Reports</h3></div>
+    <div class="card__body p-0">
+      {% if reports %}
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Report</th><th>Type</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+          {% for report in reports %}
+            <tr>
+              <td><a href="{% url 'reports:detail' report.pk %}">{{ report.title|truncatechars:44 }}</a></td>
+              <td class="tiny muted">{{ report.get_report_type_display }}</td>
+              <td><span class="badge {% if report.status == 'ready' %}badge-ok{% elif report.status == 'failed' %}badge-danger{% else %}badge-warn{% endif %}">{{ report.status }}</span></td>
+              <td class="text-right">{% if report.file %}<a class="btn btn-sm btn-ghost" href="{% url 'reports:download' report.pk %}"><i class="bi bi-download"></i></a>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+      {% else %}
+        <div class="empty"><i class="bi bi-file-earmark-pdf"></i><h3>No reports</h3><p class="small">Generate a report from one of the analyses above.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head"><h3><i class="bi bi-journal-text"></i> Notes</h3></div>
+  <div class="card__body">
+    <form method="post" action="{% url 'research:note_create' project.pk %}" class="mb-16">
+      {% csrf_token %}
+      <div class="form-group mb-8">
+        <label class="form-label" for="note-title">Note title</label>
+        <input class="form-control" type="text" id="note-title" name="title" placeholder="Optional short title">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="note-body">Note <span class="req">*</span></label>
+        <textarea class="form-control" id="note-body" name="body" rows="3" placeholder="Record an observation, method note or decision…" required></textarea>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-plus-lg"></i> Add note</button>
+    </form>
+
+    {% if notes %}
+      <div class="timeline">
+        {% for note in notes %}
+          <div class="timeline__item">
+            <div class="flex justify-between items-center flex-wrap gap-8">
+              <strong class="small">{{ note.title|default:"Note" }}</strong>
+              <span class="tiny dim">{{ note.author.display_name }} · {{ note.created_at|date:"M j, Y H:i" }}</span>
+            </div>
+            <p class="small muted mb-0">{{ note.body|linebreaksbr }}</p>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty"><i class="bi bi-journal-text"></i><h3>No notes yet</h3><p class="small">Add the first note above.</p></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

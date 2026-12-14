@@ -1,0 +1,112 @@
+<header class="topbar no-print">
+  <button class="btn btn-ghost btn-sm d-lg-none" data-sidebar-toggle aria-label="Open navigation">
+    <i class="bi bi-list"></i>
+  </button>
+
+  <div>
+    <div class="topbar__title">{% block page_title %}{{ page_title|default:"Dashboard" }}{% endblock %}</div>
+    {% if BREADCRUMBS|length > 1 %}
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        {% for crumb in BREADCRUMBS %}
+          {% if not forloop.first %}<i class="bi bi-chevron-right breadcrumbs__sep" aria-hidden="true"></i>{% endif %}
+          {% if crumb.url %}
+            <a href="{{ crumb.url }}">{{ crumb.label }}</a>
+          {% else %}
+            <span class="breadcrumbs__current">{{ crumb.label }}</span>
+          {% endif %}
+        {% endfor %}
+      </nav>
+    {% elif page_subtitle %}
+      <div class="topbar__crumb">{{ page_subtitle }}</div>
+    {% endif %}
+  </div>
+
+  <div class="topbar__spacer"></div>
+
+  <form class="d-none d-md-block topbar__search" action="{% url 'core:search' %}" method="get" role="search">
+    <div class="input-group">
+      <input class="form-control form-control-sm" type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search the platform…" aria-label="Search drugs, diseases, genes and datasets">
+      <button class="btn btn-sm" type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
+    </div>
+  </form>
+
+  {% if RESEARCH_STATUS %}
+    <a class="topbar__status" href="{% url 'ai_engine:model_list' %}" data-tooltip="Research status">
+      <span class="status-dot {% if RESEARCH_STATUS.ready %}is-ok{% endif %}"></span>
+      <span class="d-none d-lg-inline">{% if RESEARCH_STATUS.ready %}{{ RESEARCH_STATUS.active_models }} model{{ RESEARCH_STATUS.active_models|pluralize }} active{% else %}Setup required{% endif %}</span>
+    </a>
+  {% endif %}
+
+  <button class="btn btn-ghost btn-sm" data-theme-toggle data-tooltip="Toggle theme" aria-label="Toggle colour theme">
+    <i class="bi bi-moon-stars" data-theme-icon></i>
+  </button>
+
+  {% if request.user.is_authenticated %}
+    <div class="dropdown">
+      <button class="btn btn-ghost btn-sm btn--badge" data-dropdown-toggle aria-label="Notifications" aria-haspopup="true" data-tooltip="Notifications">
+        <i class="bi bi-bell"></i>
+        {% if request.user.unread_notification_count %}<span class="notif-dot">{{ request.user.unread_notification_count }}</span>{% endif %}
+      </button>
+      <div class="dropdown__menu" role="menu">
+        <div class="dropdown__header">Notifications</div>
+        <div class="dropdown__scroll">
+          {% for activity in request.user.unseen_activities|slice:":8" %}
+            <div class="notif">
+              <span class="notif__icon">
+                {% if activity.action == 'analysis' %}<i class="bi bi-diagram-3"></i>
+                {% elif activity.action == 'dataset' %}<i class="bi bi-database"></i>
+                {% elif activity.action == 'training' %}<i class="bi bi-cpu"></i>
+                {% elif activity.action == 'report' %}<i class="bi bi-file-earmark-pdf"></i>
+                {% elif activity.action == 'project' %}<i class="bi bi-journal-medical"></i>
+                {% elif activity.action == 'register' %}<i class="bi bi-person-plus"></i>
+                {% elif activity.action == 'login' %}<i class="bi bi-box-arrow-in-right"></i>
+                {% else %}<i class="bi bi-activity"></i>{% endif %}
+              </span>
+              <span class="notif__body">
+                <strong>{{ activity.get_action_display }}</strong>
+                <span>{{ activity.description|default:"Activity recorded" }} · {{ activity.created_at|timesince }} ago</span>
+              </span>
+            </div>
+          {% empty %}
+            <div class="dropdown__empty"><i class="bi bi-bell-slash"></i>You are all caught up.</div>
+          {% endfor %}
+        </div>
+        {% if request.user.unread_notification_count %}
+          <div class="dropdown__sep"></div>
+          <button class="dropdown__item" type="button" data-notif-read="{% url 'accounts:notifications_read' %}">
+            <i class="bi bi-check2-all"></i> Mark all as read
+          </button>
+        {% endif %}
+        <div class="dropdown__sep"></div>
+        <a class="dropdown__item" href="{% url 'accounts:profile' %}"><i class="bi bi-clock-history"></i> View all activity</a>
+      </div>
+    </div>
+
+    <div class="dropdown">
+      <button class="btn btn-ghost btn-sm" data-dropdown-toggle aria-label="Account menu" aria-haspopup="true">
+        <span class="avatar avatar-sm">{{ request.user.initials }}</span>
+        <span class="d-none d-md-inline ms-4">{{ request.user.display_name }}</span>
+      </button>
+      <div class="dropdown__menu" role="menu">
+        <div class="dropdown__header">{{ request.user.get_role_display }}</div>
+        <div class="px-10 pb-8">
+          <div class="small">{{ request.user.display_name }}</div>
+          <div class="tiny muted">{{ request.user.email }}</div>
+        </div>
+        <div class="dropdown__sep"></div>
+        <a class="dropdown__item" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i> My profile</a>
+        <a class="dropdown__item" href="{% url 'accounts:settings' %}"><i class="bi bi-gear"></i> Settings</a>
+        {% if request.user.is_administrator %}
+          <a class="dropdown__item" href="{% url 'administration:home' %}"><i class="bi bi-shield-lock"></i> Admin console</a>
+        {% endif %}
+        <div class="dropdown__sep"></div>
+        <form method="post" action="{% url 'accounts:logout' %}" data-no-loading>
+          {% csrf_token %}
+          <button class="dropdown__item" type="submit"><i class="bi bi-box-arrow-right"></i> Sign out</button>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <a class="btn btn-sm btn-primary" href="{% url 'accounts:login' %}">Sign In</a>
+  {% endif %}
+</header>

@@ -1,0 +1,39 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en" data-theme="light" data-theme-pref="{{ USER_THEME }}"{% if request.user.is_authenticated %} data-theme-endpoint="{% url 'accounts:theme_preference' %}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block meta_description %}GeneRx AI — AI-driven drug repurposing and personalized pharmacogenomics research platform.{% endblock %}">
+  <title>{% block title %}GeneRx AI{% endblock %} · GeneRx AI</title>
+  <link rel="icon" href="{% static 'images/logo.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" rel="preload" as="script">
+  <link href="{% static 'css/generx.css' %}" rel="stylesheet">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+{% block body_top %}{% endblock %}
+<div class="layout">
+  {% include "partials/sidebar.html" %}
+  <div class="sidebar-overlay" data-sidebar-overlay></div>
+  <div class="main">
+    {% include "partials/topbar.html" %}
+    <main class="content {% block content_class %}{% endblock %}" id="main-content">
+      {% include "partials/messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{% block modals %}{% endblock %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+<script src="{% static 'js/generx.js' %}" defer></script>
+<script src="{% static 'js/generx-3d.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

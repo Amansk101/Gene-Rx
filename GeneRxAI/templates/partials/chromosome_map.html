@@ -1,0 +1,43 @@
+{% comment %}
+Genome ideogram — draws one bar per human chromosome (proportional to the
+GRCh38 reference length) and plots each variant call at its real coordinate.
+Requires `genome_map` in context from apps.genomics.services.chromosome_map_data.
+Rendered only when at least one call carries a chromosome + position.
+{% endcomment %}
+{% if genome_map.has_data %}
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-diagram-3"></i> Genome position map</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-ok">{{ genome_map.plotted }} placed</span>
+    {% if genome_map.unplaced %}<span class="badge badge-muted">{{ genome_map.unplaced }} without coordinates</span>{% endif %}
+  </div>
+  <div class="card__body">
+    <svg class="chromosome-map" viewBox="0 0 {{ genome_map.view_width }} {{ genome_map.view_height }}"
+         role="img" aria-label="Positions of the variant calls across the human chromosomes"
+         preserveAspectRatio="xMidYMid meet">
+      {% for chr in genome_map.chromosomes %}
+        <rect class="chr-body" x="{{ chr.x }}" y="{{ chr.y }}" width="{{ chr.w }}" height="{{ chr.h }}" rx="4"></rect>
+        {% for marker in chr.markers %}
+          <circle class="chr-marker" cx="{{ marker.cx }}" cy="{{ marker.cy }}" r="2.6"
+                  fill="{% if marker.recognised %}#14b8a6{% else %}#d97706{% endif %}"
+                  stroke="rgba(11,18,32,.55)" stroke-width="0.6">
+            <title>{{ marker.title }}</title>
+          </circle>
+        {% endfor %}
+        <text class="chr-marker-text" x="{{ chr.cx }}" y="{{ chr.label_y }}" text-anchor="middle">{{ chr.name }}</text>
+      {% endfor %}
+    </svg>
+    <div class="flex flex-wrap gap-16 mt-10">
+      <span class="tiny dim"><i class="chr-dot chr-dot--ok"></i> Catalogue-matched call</span>
+      <span class="tiny dim"><i class="chr-dot chr-dot--warn"></i> Unrecognised call</span>
+      <span class="tiny dim ms-auto">Bars are scaled to GRCh38 chromosome lengths; hover a point for its gene, rsID and coordinate.</span>
+    </div>
+    {% if genome_map.truncated %}
+      <p class="tiny dim mt-8 mb-0">
+        Showing the first {{ genome_map.marker_cap }} plotted calls — the profile contains more.
+      </p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

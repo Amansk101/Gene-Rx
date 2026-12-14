@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Drug repurposing{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-diagram-3"></i> AI Analysis</span>
+    <h1>Drug repurposing</h1>
+    <p>Rank candidate drugs for a disease from the trained repurposing model. Scores are a research signal for prioritisation, never clinical evidence.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Model console</a>
+    <a class="btn btn-ghost" href="{% url 'ai_engine:job_list' %}"><i class="bi bi-list-check"></i> Training jobs</a>
+    <a class="btn btn-ghost" href="{% url 'reports:list' %}"><i class="bi bi-file-earmark-pdf"></i> Reports</a>
+  </div>
+</div>
+
+{% if not overview.model.available %}
+  <div class="alert alert-danger mb-16">
+    <i class="bi bi-cpu"></i>
+    <div class="alert__body">
+      <strong>No repurposing model is registered yet.</strong>
+      <p class="small mb-8">{{ overview.model.message }}</p>
+      <p class="small mb-0">Train one from the <a href="{% url 'ai_engine:model_list' %}">AI Models console</a> or run:</p>
+      <p class="small mono mb-0">{{ overview.model.train_command }}</p>
+    </div>
+  </div>
+{% endif %}
+
+<div class="grid grid-4 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-capsule"></i></span>
+    <div class="kpi__label">Drugs</div>
+    <div class="kpi__value">{{ overview.drugs|intcomma }}</div>
+    <div class="kpi__meta">candidates in the catalogue</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-activity"></i></span>
+    <div class="kpi__label">Diseases</div>
+    <div class="kpi__value">{{ overview.diseases|intcomma }}</div>
+    <div class="kpi__meta">scoreable indications</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-diagram-3"></i></span>
+    <div class="kpi__label">Drug–target links</div>
+    <div class="kpi__value">{{ overview.targets|intcomma }}</div>
+    <div class="kpi__meta">used as model features</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-link-45deg"></i></span>
+    <div class="kpi__label">Documented pairs</div>
+    <div class="kpi__value">{{ overview.associations|intcomma }}</div>
+    <div class="kpi__meta">{{ overview.disease_gene_links|intcomma }} disease–gene links</div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-diagram-3"></i> Run a repurposing analysis</h3>
+    <div class="card__spacer"></div>
+    {% if overview.model.available %}
+      <span class="badge badge-ok">v{{ overview.model.version }} · {{ overview.model.algorithm }}</span>
+    {% else %}
+      <span class="badge badge-warn">Model not trained</span>
+    {% endif %}
+  </div>
+  <div class="card__body">
+    <form method="post" action="{% url 'ai_engine:repurposing' %}">
+      {% csrf_token %}
+      <div class="form-row">
+        <div class="flex-1">
+          <label class="form-label" for="{{ form.disease.id_for_label }}">{{ form.disease.label }}</label>
+          {{ form.disease }}
+          <div class="form-text">{{ form.disease.help_text }}</div>
+        </div>
+        <div class="filter-aside">
+          <label class="form-label" for="{{ form.top_k.id_for_label }}">{{ form.top_k.label }}</label>
+          {{ form.top_k }}
+        </div>
+      </div>
+      <div class="flex items-center gap-16 flex-wrap mb-16">
+        <label class="form-check mb-0">{{ form.approved_only }} {{ form.approved_only.label }}</label>
+        <label class="form-check mb-0">{{ form.exclude_documented }} {{ form.exclude_documented.label }}</label>
+      </div>
+      <button class="btn btn-primary" type="submit" {% if not overview.model.available %}disabled{% endif %}>
+        <i class="bi bi-play-fill"></i> Rank candidates
+      </button>
+      {% if not overview.model.available %}
+        <span class="small dim ms-4">Train the model first.</span>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+{% if error %}
+  <div class="alert alert-danger mb-16">
+    <i class="bi bi-exclamation-octagon"></i>
+    <div class="alert__body"><strong>Analysis could not run.</strong><p class="small mb-0">{{ error }}</p></div>
+  </div>
+{% endif %}
+
+{% if result %}
+  <div class="flex items-center justify-between flex-wrap gap-8 mb-16">
+    <div>
+      <h2 class="m-0">{{ result.disease.name }}</h2>
+      <div class="small dim">
+        {{ result.candidates_scored|intcomma }} candidates scored · {{ result.excluded_documented|intcomma }} documented pairs hidden
+      </div>
+    </div>
+    {% if result.analysis %}
+      <a class="btn btn-ghost" href="{% url 'ai_engine:analysis_detail' result.analysis.pk %}">
+        <i class="bi bi-bookmark-check"></i> Saved analysis #{{ result.analysis.pk }}
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-4 mb-16">
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi bi-trophy"></i></span>
+      <div class="kpi__label">Top candidate</div>
+      <div class="kpi__value kpi__value--md">{% if result.candidates %}{{ result.candidates.0.drug_name }}{% else %}—{% endif %}</div>
+      <div class="kpi__meta">highest model score</div>
+    </div>
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi bi-graph-up"></i></span>
+      <div class="kpi__label">Test ROC-AUC</div>
+      <div class="kpi__value">{% if result.model.metrics.test_roc_auc %}{{ result.model.metrics.test_roc_auc|floatformat:3 }}{% else %}—{% endif %}</div>
+      <div class="kpi__meta">held-out performance</div>
+    </div>
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi bi-cpu"></i></span>
+      <div class="kpi__label">Model</div>
+      <div class="kpi__value kpi__value--md">v{{ result.model.version }}</div>
+      <div class="kpi__meta">{{ result.model.algorithm }} · {{ result.model.library }}</div>
+    </div>
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi bi-database"></i></span>
+      <div class="kpi__label">Trained on</div>
+      <div class="kpi__value">{{ result.model.training_rows|intcomma }}</div>
+      <div class="kpi__meta">{{ result.model.test_rows|intcomma }} held-out rows</div>
+    </div>
+  </div>
+
+  <div class="grid grid-2 mb-16">
+    <div class="card">
+      <div class="card__head">
+        <h3><i class="bi bi-bar-chart"></i> Candidate scores</h3>
+      </div>
+      <div class="card__body">
+        {% if result.candidates %}
+          <div class="chart-box"><canvas id="chart-repurposing" data-chart-url="{% url 'ai_engine:api_repurposing_chart' %}?disease={{ result.disease.id }}"></canvas></div>
+        {% else %}
+          <div class="empty"><i class="bi bi-bar-chart"></i><h3>No candidates</h3><p>No drugs matched the filters for this disease.</p></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head"><h3><i class="bi bi-cpu"></i> Model provenance</h3></div>
+      <div class="card__body">
+        <dl class="definition-list">
+          <dt>Algorithm</dt><dd>{{ result.model.algorithm|default:"—" }}</dd>
+          <dt>Library</dt><dd>{{ result.model.library|default:"—" }}</dd>
+          <dt>Version</dt><dd>v{{ result.model.version }}</dd>
+          <dt>Trained on</dt><dd>{{ result.model.training_rows|intcomma }} rows</dd>
+          <dt>Held-out</dt><dd>{{ result.model.test_rows|intcomma }} rows</dd>
+          <dt>Explanation</dt><dd>{{ result.explanation_method|default:"none available" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  {% with top=result.candidates.0 %}
+    {% if top.pubchem_cid %}
+      <div class="card mb-16">
+        <div class="card__head">
+          <h3><i class="bi bi-box"></i> Top candidate structure</h3>
+          <div class="card__spacer"></div>
+          <span class="small dim">{{ top.drug_name }}</span>
+        </div>
+        <div class="card__body">
+          <div data-generx-viewer="molecule"
+               data-src="https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{{ top.pubchem_cid }}/SDF?record_type=3d"
+               data-format="sdf"
+               data-style="stick"
+               data-height="340px"
+               data-caption="PubChem CID {{ top.pubchem_cid }} · 3D conformer of {{ top.drug_name }}"
+               data-title="Three-dimensional structure of {{ top.drug_name }}"
+               data-legend="Carbon:#909090,Hydrogen:#f8fafc,Oxygen:#ff3b30,Nitrogen:#3b6bff"
+               data-fallback="PubChem did not return a 3D conformer for this compound."></div>
+          <p class="tiny dim mt-10 mb-0">Live 3D conformer from PubChem for the highest-scoring candidate. Shown for reference only — it carries no efficacy or safety meaning.</p>
+        </div>
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-list-ol"></i> Ranked candidates</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-violet">{{ result.explanation_method|default:"no explanation" }}</span>
+    </div>
+    <div class="card__body p-0">
+      {% if result.candidates %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th class="num">#</th><th>Drug</th><th class="num">Score</th><th>Evidence status</th><th>Top contributing features</th></tr>
+            </thead>
+            <tbody>
+              {% for candidate in result.candidates %}
+                <tr>
+                  <td class="num dim">{{ forloop.counter }}</td>
+                  <td>
+                    {% if candidate.drug_id %}
+                      <a href="{% url 'drugs:detail' candidate.drug_id %}">{{ candidate.drug_name }}</a>
+                    {% else %}
+                      {{ candidate.drug_name }}
+                    {% endif %}
+                  </td>
+                  <td class="num">{{ candidate.score|floatformat:4 }}</td>
+                  <td>
+                    {% if candidate.already_documented %}
+                      <span class="badge badge-ok">Documented</span>
+                    {% else %}
+                      <span class="badge badge-muted">Novel pair</span>
+                    {% endif %}
+                  </td>
+                  <td class="tiny">
+                    {% for contribution in candidate.top_contributions %}
+                      <span class="badge badge-muted mono">{{ contribution.feature }} {{ contribution.contribution|floatformat:3 }}</span>
+                    {% empty %}
+                      <span class="dim">—</span>
+                    {% endfor %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty"><i class="bi bi-list-ol"></i><h3>Nothing to rank</h3><p>Adjust the filters and run again.</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if result.explanation_note %}
+    <div class="disclaimer mb-16"><strong>Explainability.</strong> {{ result.explanation_note }}</div>
+  {% endif %}
+  {% if result.notes %}
+    <div class="alert alert-info mb-16">
+      <i class="bi bi-info-circle"></i>
+      <div class="alert__body">
+        <ul class="mb-0">
+          {% for note in result.notes %}<li class="small">{{ note }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+  {% if result.limitations %}
+    <div class="disclaimer"><strong>Limitations.</strong> {{ result.limitations }}</div>
+  {% endif %}
+{% else %}
+  <div class="card">
+    <div class="card__body">
+      <div class="empty">
+        <i class="bi bi-diagram-3"></i>
+        <h3>Select a disease to begin</h3>
+        <p>The engine ranks every drug in the catalogue against the chosen disease and returns the strongest candidates with per-feature attributions.</p>
+        {% if not overview.drugs %}
+          <p class="small">No drugs are imported yet. Import biomedical data first:</p>
+          <p class="small mono">{{ import_hint }}</p>
+        {% endif %}
+        {% if not overview.model.available %}
+          <a class="btn" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Train the model</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

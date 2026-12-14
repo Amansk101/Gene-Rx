@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-journal-text"></i> Administration</span>
+    <h1>Audit log</h1>
+    <p>An immutable, append-only record of security-relevant actions across the platform, newest first.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'administration:users' %}"><i class="bi bi-people"></i> Users</a>
+    <a class="btn btn-ghost" href="{% url 'administration:retention' %}"><i class="bi bi-hourglass-split"></i> Retention</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__body">
+    <form method="get" action="{% url 'administration:audit_log' %}" class="form-row">
+      <div class="form-group mb-0">
+        <label class="form-label" for="q">Search description</label>
+        <input class="form-control" type="search" id="q" name="q" value="{{ q }}" placeholder="e.g. role, config, import">
+      </div>
+      <div class="form-group mb-0">
+        <label class="form-label" for="action">Action</label>
+        <select class="form-select" id="action" name="action">
+          <option value="">All actions</option>
+          {% for value, label in actions %}
+            <option value="{{ value }}" {% if action == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group mb-0">
+        <label class="form-label" for="user">User</label>
+        <input class="form-control" type="text" id="user" name="user" value="{{ user_filter }}" placeholder="id or username">
+      </div>
+      <div class="form-group mb-0">
+        <label class="form-label" for="from">From</label>
+        <input class="form-control" type="date" id="from" name="from" value="{{ date_from }}">
+      </div>
+      <div class="form-group mb-0">
+        <label class="form-label" for="to">To</label>
+        <input class="form-control" type="date" id="to" name="to" value="{{ date_to }}">
+      </div>
+      <div class="form-group mb-0">
+        <label class="form-label" for="audit-filter-submit">&nbsp;</label>
+        <button class="btn btn-primary" id="audit-filter-submit" type="submit"><i class="bi bi-funnel"></i> Filter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-shield-check"></i> Audit events</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ page_obj.paginator.count|intcomma }} event{{ page_obj.paginator.count|pluralize }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if page_obj.object_list %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>When</th><th>Action</th><th>User</th><th>Entity</th>
+              <th>Description</th><th>IP</th><th>Path</th><th class="num">Status</th><th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in page_obj.object_list %}
+              <tr>
+                <td class="tiny muted nowrap">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td><span class="badge {{ log.badge_class }}">{{ log.get_action_display }}</span></td>
+                <td class="small nowrap">{{ log.user.display_name|default:"anonymous" }}</td>
+                <td class="small">
+                  {% if log.entity_type %}
+                    <span class="mono tiny">{{ log.entity_type }}{% if log.entity_id %}#{{ log.entity_id }}{% endif %}</span>
+                  {% else %}<span class="dim">—</span>{% endif %}
+                </td>
+                <td class="small">{{ log.description|default:"—" }}</td>
+                <td class="mono tiny nowrap">{{ log.ip_address|default:"—" }}</td>
+                <td class="mono tiny"><span class="truncate d-inline-block" style="max-width:220px">{{ log.path|default:"—" }}</span></td>
+                <td class="num tiny muted">{{ log.status_code|default:"—" }}</td>
+                <td>
+                  {% if log.details_json %}
+                    <details>
+                      <summary class="small muted">JSON</summary>
+                      <pre class="mt-8">{{ log.details_json }}</pre>
+                    </details>
+                  {% else %}
+                    <span class="dim">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-journal"></i>
+        <h3>No audit events</h3>
+        <p>No events match the current filters. Widen the date range or clear the search text.</p>
+        <a class="btn btn-sm btn-ghost" href="{% url 'administration:audit_log' %}"><i class="bi bi-arrow-counterclockwise"></i> Clear filters</a>
+      </div>
+    {% endif %}
+  </div>
+  <div class="card__foot flex justify-between items-center">
+    <span class="small muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <div class="flex items-center gap-8">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-sm btn-ghost" href="?q={{ q }}&amp;action={{ action }}&amp;user={{ user_filter }}&amp;from={{ date_from }}&amp;to={{ date_to }}&amp;page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i> Previous</a>
+      {% endif %}
+      {% if page_obj.has_next %}
+        <a class="btn btn-sm btn-ghost" href="?q={{ q }}&amp;action={{ action }}&amp;user={{ user_filter }}&amp;from={{ date_from }}&amp;to={{ date_to }}&amp;page={{ page_obj.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

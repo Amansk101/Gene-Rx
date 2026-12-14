@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Analysis history{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-clock-history"></i> Pharmacogenomics</span>
+    <h1>Analysis history</h1>
+    <p>Your saved pharmacogenomic analyses. Open any row to review the findings, evidence and provenance recorded at the time it ran.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-primary" href="{% url 'pharmacogenomics:analyzer' %}"><i class="bi bi-plus-lg"></i> New analysis</a>
+    <a class="btn btn-ghost" href="{% url 'genomics:profile_list' %}"><i class="bi bi-diagram-2"></i> Genetic profiles</a>
+    <a class="btn btn-ghost" href="{% url 'reports:list' %}"><i class="bi bi-file-earmark-pdf"></i> Reports</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-clock-history"></i> Your pharmacogenomic analyses</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ total_count|intcomma }} analysis{{ total_count|pluralize }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if analyses %}
+      <div class="table-wrap">
+        <table class="table" id="pgx-history-table">
+          <thead>
+            <tr>
+              <th>Drug</th>
+              <th>Profile</th>
+              <th class="num">Genes</th>
+              <th>Model</th>
+              <th class="num">When</th>
+              <th class="text-right">Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for analysis in analyses %}
+              <tr>
+                <td>
+                  <a href="{% url 'pharmacogenomics:analysis_detail' analysis.pk %}">
+                    {{ analysis.drug_name_input|default:"Untitled" }}
+                  </a>
+                  {% if analysis.drug %}<div class="tiny dim">linked: {{ analysis.drug.name }}</div>{% endif %}
+                </td>
+                <td class="small">{{ analysis.profile.name }}</td>
+                <td class="num">{{ analysis.genes_analysed|length }}</td>
+                <td class="tiny muted">
+                  {% if analysis.model_version %}{{ analysis.model_version.version }}{% else %}—{% endif %}
+                </td>
+                <td class="num tiny muted">{{ analysis.created_at|date:"Y-m-d H:i" }}</td>
+                <td class="text-right">
+                  <a class="btn btn-sm" href="{% url 'pharmacogenomics:analysis_detail' analysis.pk %}">View</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-clipboard2-pulse"></i>
+        <h3>No analyses yet</h3>
+        <p class="small">Run your first pharmacogenomic analysis to see it listed here.</p>
+        <a class="btn btn-primary" href="{% url 'pharmacogenomics:analyzer' %}"><i class="bi bi-cpu"></i> Run an analysis</a>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+    <div class="card__foot flex items-center justify-between">
+      <span class="small dim">Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count|intcomma }}</span>
+      <div class="flex gap-8">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-sm" href="?page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i> Prev</a>
+        {% endif %}
+        <span class="btn btn-sm disabled">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn btn-sm" href="?page={{ page_obj.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

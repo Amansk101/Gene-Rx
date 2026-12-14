@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}ML models{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-cpu"></i> Models &amp; Reports</span>
+    <h1>ML models</h1>
+    <p>Registered artifacts, held-out metrics and training controls. Every prediction the platform makes uses the active version listed here.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'ai_engine:job_list' %}"><i class="bi bi-list-check"></i> Training jobs</a>
+    <a class="btn btn-ghost" href="{% url 'ai_engine:repurposing' %}"><i class="bi bi-diagram-3"></i> Run analysis</a>
+  </div>
+</div>
+
+<div class="alert alert-info mb-16">
+  <i class="bi bi-cpu"></i>
+  <div class="alert__body">
+    <strong>Registered artifacts only.</strong>
+    Every prediction the platform makes uses the active version listed here — no ad-hoc or untrained
+    models are ever used. Metrics are computed on <em>held-out</em> data with a leakage-safe,
+    group-aware split, and each version records its dataset snapshot and hyperparameters.
+  </div>
+</div>
+
+<div class="grid grid-4 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-check2-circle"></i></span>
+    <div class="kpi__label">Trained tasks</div>
+    <div class="kpi__value">{{ console.active_count }} / {{ console.total_count }}</div>
+    <div class="kpi__meta">have an active version</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-layers"></i></span>
+    <div class="kpi__label">Model versions</div>
+    <div class="kpi__value">{{ console.version_count|intcomma }}</div>
+    <div class="kpi__meta">registered artifacts</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-list-check"></i></span>
+    <div class="kpi__label">Training jobs</div>
+    <div class="kpi__value">{{ console.total_jobs|intcomma }}</div>
+    <div class="kpi__meta">
+      {% for status, count in console.job_counts.items %}{{ status }} {{ count }}{% if not forloop.last %} · {% endif %}{% endfor %}
+    </div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-bar-chart"></i></span>
+    <div class="kpi__label">Availability</div>
+    <div class="kpi__value">{% widthratio console.active_count console.total_count 100 %}%</div>
+    <div class="kpi__meta">of tasks trained</div>
+  </div>
+</div>
+
+<div class="grid grid-2 mb-24">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-pie-chart"></i> Model availability</h3></div>
+    <div class="card__body">
+      <div class="chart-box chart-box--sm"><canvas id="chart-model-availability" data-chart-url="{% url 'ai_engine:api_model_chart' %}"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-box"></i> Optional engines installed</h3></div>
+    <div class="card__body">
+      <p class="small dim">Which optional libraries are present in this environment. Features that depend on a missing engine are reported as unavailable rather than simulated.</p>
+      <div class="flex flex-wrap gap-8">
+        {% for engine, present in console.engines.items %}
+          <span class="badge {% if present %}badge-ok{% else %}badge-muted{% endif %}">
+            <i class="bi {% if present %}bi-check-circle{% else %}bi-dash-circle{% endif %}"></i> {{ engine }}
+          </span>
+        {% endfor %}
+      </div>
+      {% if not console.engines.shap %}
+        <div class="disclaimer mt-16">
+          <strong>SHAP is not installed.</strong> Feature attributions fall back to a clearly-labelled
+          deterministic surrogate (linear coefficients or importance-weighted activations). Install
+          <span class="mono">shap</span> for exact additive attributions.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if can_train %}
+  <div class="card mb-16">
+    <div class="card__head"><h3><i class="bi bi-play-circle"></i> Train a model</h3></div>
+    <div class="card__body">
+      <form method="post" action="{% url 'ai_engine:model_list' %}">
+        {% csrf_token %}
+        <div class="form-row">
+          <div class="flex-1">
+            <label class="form-label" for="{{ train_form.task.id_for_label }}">Task</label>
+            {{ train_form.task }}
+          </div>
+          <div class="filter-aside">
+            <label class="form-label" for="{{ train_form.seed.id_for_label }}">Seed</label>
+            {{ train_form.seed }}
+          </div>
+          <div class="filter-aside">
+            <label class="form-label" for="{{ train_form.iterations.id_for_label }}">Tuning iterations</label>
+            {{ train_form.iterations }}
+          </div>
+          <div class="filter-aside">
+            <label class="form-label" for="{{ train_form.cv_folds.id_for_label }}">CV folds</label>
+            {{ train_form.cv_folds }}
+          </div>
+        </div>
+        <div class="flex items-center justify-between flex-wrap gap-8">
+          <span class="form-text mt-0">Training runs synchronously and can take a while on large catalogues. Blocked runs mean the imported data is insufficient — the reason is recorded on the job.</span>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-cpu"></i> Train</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% else %}
+  <div class="alert alert-warning mb-16">
+    <i class="bi bi-lock"></i>
+    <div class="alert__body">Your role can view the model registry but not train models. Ask a Biomedical Researcher or Administrator to train a task.</div>
+  </div>
+{% endif %}
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-grid-1x2"></i> Tasks</h3>
+    <div class="card__spacer"></div>
+    <span class="badge {% if console.active_count == console.total_count %}badge-ok{% else %}badge-warn{% endif %}">{{ console.active_count }}/{{ console.total_count }} trained</span>
+  </div>
+  <div class="card__body p-0">
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Task</th><th>Status</th><th>Active version</th><th>Held-out metrics</th>
+            <th class="num">Versions</th><th>Latest job</th><th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in console.rows %}
+            <tr>
+              <td>
+                {% if row.slug %}<a href="{% url 'ai_engine:model_detail' row.slug %}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}
+                <div class="tiny dim">{{ row.purpose|truncatechars:70 }}</div>
+              </td>
+              <td>
+                {% if row.available %}<span class="badge badge-ok">Trained</span>{% else %}<span class="badge badge-warn">Not trained</span>{% endif %}
+              </td>
+              <td class="tiny">
+                {% if row.active %}
+                  v{{ row.active.version }} · {{ row.active.algorithm }}
+                  <div class="dim">{{ row.active.library }} · {{ row.active.trained_at|date:"M j, Y H:i" }}</div>
+                {% else %}
+                  <span class="dim">—</span>
+                {% endif %}
+              </td>
+              <td class="tiny">{% if row.active %}{{ row.active.metric_summary }}{% else %}<span class="dim">—</span>{% endif %}</td>
+              <td class="num">{{ row.version_count }}</td>
+              <td>
+                {% if row.latest_job %}
+                  <span class="badge {% if row.latest_job.status == 'succeeded' %}badge-ok{% elif row.latest_job.status == 'failed' %}badge-danger{% elif row.latest_job.status == 'blocked' %}badge-warn{% else %}badge-muted{% endif %}">{{ row.latest_job.get_status_display }}</span>
+                  <div class="tiny dim">{{ row.latest_job.created_at|date:"M j, H:i" }}</div>
+                {% else %}<span class="dim">—</span>{% endif %}
+              </td>
+              <td class="text-right">
+                <div class="flex justify-end gap-8">
+                  {% if row.slug %}<a class="btn btn-sm" href="{% url 'ai_engine:model_detail' row.slug %}">Details</a>{% endif %}
+                  <button class="btn btn-sm btn-ghost" data-copy="{{ row.command }}" title="Copy training command"><i class="bi bi-clipboard"></i></button>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card__foot">
+    <div class="small dim">
+      If no data is imported, training runs are recorded as <em>blocked</em> with the exact reason. Import data first:
+      <span class="mono">{{ console.import_hint }}</span>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ disease.name }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-activity"></i> Disease record</span>
+    <h1>{{ disease.name }}</h1>
+    <p>{{ disease.get_category_display }}{% if disease.ontology_id %} · {{ disease.ontology_id }}{% endif %}{% if disease.prevalence %} · {{ disease.prevalence }}{% endif %}</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{% url 'diseases:list' %}"><i class="bi bi-arrow-left"></i> All diseases &amp; genes</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-fingerprint"></i> Identifiers &amp; properties</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-info">{{ disease.get_category_display }}</span>
+  </div>
+  <div class="card__body">
+    <div class="definition-list">
+      <dt>Ontology ID</dt>
+      <dd class="mono">
+        {{ disease.ontology_id|default:"—" }}
+        {% if disease.ontology_source %}<span class="dim"> · {{ disease.ontology_source }}</span>{% endif %}
+      </dd>
+      <dt>Category</dt><dd>{{ disease.get_category_display }}</dd>
+      <dt>Prevalence</dt><dd>{{ disease.prevalence|default:"—" }}</dd>
+      <dt>Source</dt>
+      <dd>
+        {% if disease.source_url %}
+          <a href="{{ disease.source_url }}" target="_blank" rel="noopener">{{ disease.source|default:disease.source_url }}</a>
+        {% else %}
+          {{ disease.source|default:"—" }}
+        {% endif %}
+      </dd>
+    </div>
+
+    <div class="mt-16">
+      <div class="form-label">Therapeutic areas</div>
+      {% if disease.therapeutic_areas %}
+        <div class="flex flex-wrap gap-8">
+          {% for area in disease.therapeutic_areas %}<span class="chip">{{ area }}</span>{% endfor %}
+        </div>
+      {% else %}
+        <p class="small dim mb-0">No therapeutic areas recorded for this disease.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-info-circle"></i> Description</h3></div>
+  <div class="card__body">
+    {% if disease.description %}
+      <p class="small mb-0">{{ disease.description|linebreaksbr }}</p>
+    {% else %}
+      <p class="small dim mb-0">No description recorded for this disease.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-diagram-2"></i> Associated genes</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ gene_associations|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if gene_associations %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Gene</th><th>Association type</th><th class="num">Score</th><th class="num">Evidence</th></tr>
+          </thead>
+          <tbody>
+            {% for assoc in gene_associations %}
+              <tr>
+                <td>
+                  <a class="mono" href="{% url 'diseases:gene_detail' assoc.gene.pk %}">{{ assoc.gene.symbol }}</a>
+                  {% if assoc.gene.name %}<div class="tiny dim truncate">{{ assoc.gene.name }}</div>{% endif %}
+                </td>
+                <td><span class="badge badge-muted">{{ assoc.association_type|default:"—" }}</span></td>
+                <td class="num">
+                  {% if assoc.score %}
+                    <div class="score-bar">
+                      <div class="score-bar__track"><div class="score-bar__fill score-bar__fill--teal" style="width:{% widthratio assoc.score 1 100 %}%"></div></div>
+                      <span class="score-bar__value">{{ assoc.score|floatformat:2 }}</span>
+                    </div>
+                  {% else %}
+                    <span class="muted">—</span>
+                  {% endif %}
+                </td>
+                <td class="num">{{ assoc.evidence_count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-diagram-2"></i>
+        <h3>No associated genes</h3>
+        <p class="small">No disease–gene associations have been imported for this disease (for example from Open Targets).</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-capsule"></i> Associated drugs</h3>
+    <div class="card__spacer"></div>
+    <span class="small dim">Documented indications &amp; curated evidence</span>
+  </div>
+  <div class="card__body p-0">
+    {% if documented_associations %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Drug</th><th>Association type</th><th class="num">Score</th></tr>
+          </thead>
+          <tbody>
+            {% for assoc in documented_associations %}
+              <tr>
+                <td><a href="{% url 'drugs:detail' assoc.drug.pk %}">{{ assoc.drug.name }}</a></td>
+                <td>
+                  {% if assoc.association_type == 'approved_indication' %}
+                    <span class="badge badge-ok">{{ assoc.get_association_type_display }}</span>
+                  {% elif assoc.association_type == 'clinical_trial' %}
+                    <span class="badge badge-teal">{{ assoc.get_association_type_display }}</span>
+                  {% elif assoc.association_type == 'curated_evidence' %}
+                    <span class="badge badge-info">{{ assoc.get_association_type_display }}</span>
+                  {% else %}
+                    <span class="badge badge-muted">{{ assoc.get_association_type_display }}</span>
+                  {% endif %}
+                </td>
+                <td class="num">
+                  {% if assoc.score %}
+                    <div class="score-bar">
+                      <div class="score-bar__track"><div class="score-bar__fill score-bar__fill--teal" style="width:{% widthratio assoc.score 1 100 %}%"></div></div>
+                      <span class="score-bar__value">{{ assoc.score|floatformat:2 }}</span>
+                    </div>
+                  {% else %}
+                    <span class="muted">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-capsule"></i>
+        <h3>No documented drug associations</h3>
+        <p class="small">Approved indications and curated drug–disease evidence have not been imported for this disease.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-diagram-3"></i> Drug repurposing candidates</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-violet">Model predictions</span>
+  </div>
+  <div class="card__body p-0">
+    {% if repurposing_candidates %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Candidate drug</th><th>Association type</th><th class="num">Score</th></tr>
+          </thead>
+          <tbody>
+            {% for assoc in repurposing_candidates %}
+              <tr>
+                <td><a href="{% url 'drugs:detail' assoc.drug.pk %}">{{ assoc.drug.name }}</a></td>
+                <td><span class="badge badge-violet">{{ assoc.get_association_type_display }}</span></td>
+                <td class="num">{% if assoc.score %}{{ assoc.score|floatformat:3 }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-diagram-3"></i>
+        <h3>No repurposing candidates yet</h3>
+        <p class="small">
+          No model-predicted associations are stored for this disease.
+          Run the <a href="{% url 'ai_engine:repurposing' %}">Drug Repurposing</a> engine to generate candidates.
+        </p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="disclaimer">
+  <strong>Evidence vs. prediction.</strong> Documented indications and curated evidence are listed separately from
+  model predictions. Prediction rows describe computed associations only and are not clinical proof. All values are
+  reproduced from imported records.
+</div>
+
+{% endblock %}

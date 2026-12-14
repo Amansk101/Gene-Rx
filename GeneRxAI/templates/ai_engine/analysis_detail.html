@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ analysis.title }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-bookmark-check"></i> Saved analysis</span>
+    <h1>{{ analysis.title }}</h1>
+    <p>{{ analysis.get_analysis_type_display }} · saved {{ created_at|date:"Y-m-d H:i" }} by {{ analysis.user.display_name }}{% if analysis.project %} · {{ analysis.project.title }}{% endif %}</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-primary" href="{% url 'reports:generate' %}?analysis={{ analysis.pk }}"><i class="bi bi-file-earmark-pdf"></i> Generate report</a>
+    {% if analysis.project %}<a class="btn" href="{% url 'research:project_detail' analysis.project.pk %}"><i class="bi bi-journal-medical"></i> Project</a>{% endif %}
+    <a class="btn btn-ghost" href="{% url 'ai_engine:repurposing' %}"><i class="bi bi-diagram-3"></i> New analysis</a>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-cpu"></i></span>
+    <div class="kpi__label">Model</div>
+    <div class="kpi__value kpi__value--md">
+      {% if analysis.model_version %}v{{ analysis.model_version.version }}{% else %}evidence lookup{% endif %}
+    </div>
+    <div class="kpi__meta">{% if analysis.model_version %}{{ analysis.model_version.algorithm }}{% else %}no model used{% endif %}</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-database"></i></span>
+    <div class="kpi__label">Dataset snapshot</div>
+    <div class="kpi__value kpi__value--sm">{{ analysis.dataset_version|default:"—" }}</div>
+    <div class="kpi__meta">inputs at training time</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-person"></i></span>
+    <div class="kpi__label">Author</div>
+    <div class="kpi__value kpi__value--md">{{ analysis.user.display_name }}</div>
+    <div class="kpi__meta">{{ analysis.user.get_role_display }}</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-clock-history"></i></span>
+    <div class="kpi__label">Created</div>
+    <div class="kpi__value kpi__value--md">{{ analysis.created_at|date:"Y-m-d" }}</div>
+    <div class="kpi__meta">{{ analysis.created_at|date:"H:i" }}</div>
+  </div>
+</div>
+
+{% if analysis.method_note %}
+  <div class="disclaimer mb-16"><strong>Method.</strong> {{ analysis.method_note }}</div>
+{% endif %}
+
+{% if output.answer %}
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-chat-left-text"></i> Answer</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-violet">{{ output.answer_mode }}</span>
+    </div>
+    <div class="card__body">
+      <div class="small dim mb-8">{{ output.question }}</div>
+      <div class="evidence mb-0" style="white-space:pre-wrap; line-height:1.65">{{ output.answer }}</div>
+    </div>
+  </div>
+{% endif %}
+
+{% if candidates %}
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-list-ol"></i> Candidates</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-muted">{{ candidates|length }}</span>
+    </div>
+    <div class="card__body p-0">
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th class="num">#</th><th>Drug</th><th class="num">Score</th><th>Evidence status</th><th>Top features</th></tr></thead>
+          <tbody>
+            {% for candidate in candidates %}
+              <tr>
+                <td class="num dim">{{ forloop.counter }}</td>
+                <td>{{ candidate.drug_name }}</td>
+                <td class="num">{{ candidate.score|floatformat:4 }}</td>
+                <td>{% if candidate.already_documented %}<span class="badge badge-ok">Documented</span>{% else %}<span class="badge badge-muted">Novel pair</span>{% endif %}</td>
+                <td class="tiny">
+                  {% for contribution in candidate.top_contributions %}
+                    <span class="badge badge-muted mono">{{ contribution.feature }} {{ contribution.contribution|floatformat:3 }}</span>
+                  {% empty %}<span class="dim">—</span>{% endfor %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{% if sources %}
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-journals"></i> Retrieved sources</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-muted">{{ sources|length }}</span>
+    </div>
+    <div class="card__body p-0">
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th class="num">#</th><th>Citation</th><th>Journal</th><th class="num">Relevance</th></tr></thead>
+          <tbody>
+            {% for source in sources %}
+              <tr>
+                <td class="num dim">{{ forloop.counter }}</td>
+                <td>
+                  {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener">{{ source.title|default:"Untitled" }}</a>{% else %}{{ source.title|default:"Untitled" }}{% endif %}
+                  <div class="tiny dim">PMID {{ source.pmid|default:"—" }}{% if source.date %} · {{ source.date }}{% endif %}</div>
+                </td>
+                <td class="tiny">{{ source.journal|default:"—" }}</td>
+                <td class="num">{% if source.score %}{{ source.score|floatformat:3 }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-clipboard-data"></i> Evidence</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ evidence|length }} row{{ evidence|length|pluralize }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if evidence %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Item</th><th>Detail</th></tr></thead>
+          <tbody>
+            {% for row in evidence %}
+              <tr>
+                <td class="mono tiny">{{ row.drug|default:row.pmid|default:row.title|default:"—" }}</td>
+                <td class="tiny">
+                  {% if row.explanation %}{{ row.explanation }}
+                  {% elif row.snippet %}{{ row.snippet|truncatechars:260 }}
+                  {% else %}{{ row|stringformat:"s"|truncatechars:260 }}{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty"><i class="bi bi-clipboard-data"></i><h3>No evidence rows</h3><p>This analysis did not record structured evidence rows.</p></div>
+    {% endif %}
+  </div>
+</div>
+
+{% if analysis.limitations %}
+  <div class="disclaimer"><strong>Limitations.</strong> {{ analysis.limitations }}</div>
+{% endif %}
+
+{% endblock %}

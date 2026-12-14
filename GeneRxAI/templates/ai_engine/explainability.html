@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Explainable AI{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-diagram-2"></i> Explainable AI</span>
+    <h1>Model explainability</h1>
+    <p>Global feature importance and per-prediction attributions drawn directly from registered model artifacts — every value is a real, out-of-sample measurement.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-primary" href="{% url 'ai_engine:repurposing' %}"><i class="bi bi-play"></i> Run a prediction</a>
+    <a class="btn" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> ML models</a>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-lightbulb"></i></span>
+    <div class="kpi__label">Explanation methods</div>
+    <div class="kpi__value">{{ methods|length }}</div>
+    <div class="kpi__meta">{% if methods %}{{ methods|join:", " }}{% else %}none recorded yet{% endif %}</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-cpu"></i></span>
+    <div class="kpi__label">Tasks with global importance</div>
+    <div class="kpi__value">{{ global_total }}</div>
+    <div class="kpi__meta">active model versions</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-list-ol"></i></span>
+    <div class="kpi__label">Predictions logged</div>
+    <div class="kpi__value">{{ prediction_total|intcomma }}</div>
+    <div class="kpi__meta">stored inference records</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-shield-check"></i></span>
+    <div class="kpi__label">Predictions explained</div>
+    <div class="kpi__value">{{ explained_total|intcomma }}</div>
+    <div class="kpi__meta">with feature attributions</div>
+  </div>
+</div>
+
+<div class="flex items-center justify-between mb-12 flex-wrap gap-8">
+  <h2 class="m-0"><i class="bi bi-bar-chart-steps text-accent"></i> Global feature importance</h2>
+  <span class="small muted">Permutation importance on the held-out test split</span>
+</div>
+
+{% if global_rows %}
+  <div class="grid grid-2 mb-24">
+    {% for row in global_rows %}
+      <div class="card">
+        <div class="card__head">
+          <h3><i class="bi bi-cpu"></i> {{ row.model.name }}</h3>
+          <div class="card__spacer"></div>
+          <span class="badge badge-teal mono">v{{ row.version.version }}</span>
+        </div>
+        <div class="card__body">
+          <div class="flex gap-8 flex-wrap mb-16">
+            <span class="metric-pill"><span class="metric-pill__value kpi__value--sm">{{ row.version.algorithm }}</span><span class="metric-pill__label">Algorithm</span></span>
+            <span class="metric-pill"><span class="metric-pill__value">{{ row.feature_total }}</span><span class="metric-pill__label">Features</span></span>
+            {% if row.metric %}
+              <span class="metric-pill"><span class="metric-pill__value">{{ row.metric.1|floatformat:3 }}</span><span class="metric-pill__label">{{ row.metric.0 }}</span></span>
+            {% endif %}
+          </div>
+
+          {% if row.features %}
+            <div class="mb-16">
+              <div class="small muted mb-8"><i class="bi bi-diagram-2 text-accent"></i> 3D feature-attribution network — node size and edge weight encode the measured permutation importance of each feature.</div>
+              <div data-generx-viewer="network"
+                   data-graph="{{ row.graph_id }}"
+                   data-height="300px"
+                   data-caption="Permutation importance · topology only, not a causal graph"
+                   data-title="Three-dimensional feature importance network for {{ row.model.name }}"
+                   data-fallback="The 3D feature network could not be rendered on this device."></div>
+            </div>
+            {{ row.network|json_script:row.graph_id }}
+            <div class="flex flex-col gap-8">
+              {% for f in row.features %}
+                <div class="score-bar">
+                  <span class="mono tiny truncate" style="min-width:0;flex:0 0 44%">{{ f.feature }}</span>
+                  <span class="score-bar__track"><span class="score-bar__fill score-bar__fill--teal" style="width:{{ f.pct }}%"></span></span>
+                  <span class="score-bar__value tiny">{{ f.importance|floatformat:4 }}</span>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty" style="padding:24px 8px">
+              <i class="bi bi-bar-chart"></i>
+              <h3>No global importance recorded</h3>
+              <p>This version was registered without permutation importances. Re-train the model to capture them.</p>
+            </div>
+          {% endif %}
+
+          {% if row.score_interpretation %}
+            <div class="disclaimer mt-16"><strong>Interpretation.</strong> {{ row.score_interpretation }}</div>
+          {% endif %}
+          {% if row.limitations %}
+            <div class="tiny dim mt-8">{{ row.limitations }}</div>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card mb-24">
+    <div class="card__body">
+      <div class="empty">
+        <i class="bi bi-cpu"></i>
+        <h3>No trained models with explainability data</h3>
+        <p>Global feature importance appears here once a model has been trained and registered.</p>
+        <a class="btn btn-primary btn-sm" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Open ML models</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-list-ol"></i> Per-prediction attributions</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ prediction_total|intcomma }} record{{ prediction_total|pluralize }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if predictions %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th>Prediction</th>
+              <th>Model</th>
+              <th class="num">Score</th>
+              <th>Method</th>
+              <th>Top contributions</th>
+              <th class="num">When</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in predictions %}
+              <tr>
+                <td class="num dim">{{ forloop.counter }}</td>
+                <td>
+                  {{ p.predicted_label|default:"—" }}
+                  {% if p.explanation %}<div class="tiny dim">{{ p.explanation|truncatechars:80 }}</div>{% endif %}
+                </td>
+                <td class="tiny">{{ p.model_version.model.name }} <span class="mono">v{{ p.model_version.version }}</span></td>
+                <td class="num">{% if p.score is not None %}{{ p.score|floatformat:4 }}{% else %}—{% endif %}</td>
+                <td>{% if p.method %}<span class="badge badge-violet mono">{{ p.method }}</span>{% else %}<span class="badge badge-muted">none</span>{% endif %}</td>
+                <td class="tiny">
+                  {% for c in p.contributions|slice:":4" %}
+                    <span class="badge badge-muted mono">{{ c.feature }} {{ c.contribution|floatformat:3 }}</span>
+                  {% empty %}<span class="dim">—</span>{% endfor %}
+                </td>
+                <td class="num tiny muted nowrap">{{ p.created_at|date:"M j, H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-lightbulb"></i>
+        <h3>No prediction attributions yet</h3>
+        <p>Per-prediction SHAP or permutation attributions are recorded automatically whenever you score a drug–disease or gene–drug pair.</p>
+        <a class="btn btn-primary btn-sm" href="{% url 'ai_engine:repurposing' %}"><i class="bi bi-play"></i> Start an analysis</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ gene.symbol }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-diagram-2"></i> Gene record</span>
+    <h1 class="mono">{{ gene.symbol }}</h1>
+    <p>{{ gene.name|default:"Gene record" }}{% if gene.chromosome %} · Chromosome {{ gene.chromosome }}{% endif %}{% if gene.is_pharmacogene %} · Pharmacogene{% endif %}</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{% url 'diseases:list' %}?tab=genes"><i class="bi bi-arrow-left"></i> All genes</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-fingerprint"></i> Identifiers &amp; properties</h3>
+    <div class="card__spacer"></div>
+    {% if gene.is_pharmacogene %}
+      <span class="badge badge-teal">Pharmacogene</span>
+    {% else %}
+      <span class="badge badge-muted">Not flagged as pharmacogene</span>
+    {% endif %}
+  </div>
+  <div class="card__body">
+    {% if gene.name %}<p class="muted mb-12">{{ gene.name }}</p>{% endif %}
+    <div class="definition-list">
+      <dt>HGNC ID</dt><dd class="mono">{{ gene.hgnc_id|default:"—" }}</dd>
+      <dt>Ensembl ID</dt><dd class="mono">{{ gene.ensembl_id|default:"—" }}</dd>
+      <dt>Entrez ID</dt><dd class="mono">{{ gene.entrez_id|default:"—" }}</dd>
+      <dt>Chromosome</dt><dd class="mono">{{ gene.chromosome|default:"—" }}</dd>
+      <dt>Location</dt><dd class="mono">{{ gene.location|default:"—" }}</dd>
+      <dt>PharmGKB</dt><dd class="mono">{{ gene.pgkb_id|default:"—" }}</dd>
+      <dt>Source</dt>
+      <dd>
+        {% if gene.source_url %}
+          <a href="{{ gene.source_url }}" target="_blank" rel="noopener">{{ gene.source|default:gene.source_url }}</a>
+        {% else %}
+          {{ gene.source|default:"—" }}
+        {% endif %}
+      </dd>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-info-circle"></i> Description</h3></div>
+  <div class="card__body">
+    {% if gene.description %}
+      <p class="small mb-0">{{ gene.description|linebreaksbr }}</p>
+    {% else %}
+      <p class="small dim mb-0">No description recorded for this gene.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-bullseye"></i> Drugs targeting this gene</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ drug_targets|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if drug_targets %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Drug</th><th>Action</th><th class="num">Affinity</th></tr>
+          </thead>
+          <tbody>
+            {% for target in drug_targets %}
+              <tr>
+                <td>
+                  <a href="{% url 'drugs:detail' target.drug.pk %}">{{ target.drug.name }}</a>
+                  {% if target.drug.generic_name %}<div class="tiny dim">{{ target.drug.generic_name }}</div>{% endif %}
+                </td>
+                <td><span class="badge badge-info">{{ target.get_action_type_display }}</span></td>
+                <td class="num">
+                  {{ target.affinity_value|default_if_none:"—" }}
+                  {% if target.affinity_type or target.affinity_units %}
+                    <div class="tiny dim">{{ target.affinity_type }} {{ target.affinity_units }}</div>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-bullseye"></i>
+        <h3>No drug targets</h3>
+        <p class="small">No drugs in the catalogue are recorded as targeting this gene.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-activity"></i> Associated diseases</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ disease_associations|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if disease_associations %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Disease</th><th>Association type</th><th class="num">Score</th><th class="num">Evidence</th></tr>
+          </thead>
+          <tbody>
+            {% for assoc in disease_associations %}
+              <tr>
+                <td><a href="{% url 'diseases:detail' assoc.disease.pk %}">{{ assoc.disease.name }}</a></td>
+                <td><span class="badge badge-muted">{{ assoc.association_type|default:"—" }}</span></td>
+                <td class="num">
+                  {% if assoc.score %}
+                    <div class="score-bar">
+                      <div class="score-bar__track"><div class="score-bar__fill score-bar__fill--teal" style="width:{% widthratio assoc.score 1 100 %}%"></div></div>
+                      <span class="score-bar__value">{{ assoc.score|floatformat:2 }}</span>
+                    </div>
+                  {% else %}
+                    <span class="muted">—</span>
+                  {% endif %}
+                </td>
+                <td class="num">{{ assoc.evidence_count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-activity"></i>
+        <h3>No associated diseases</h3>
+        <p class="small">No disease–gene associations have been imported for this gene.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-bezier2"></i> Variants</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ variants|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if variants %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Variant</th><th>rsID</th><th>Clinical significance</th><th>Allele function</th><th class="num">Activity</th></tr>
+          </thead>
+          <tbody>
+            {% for variant in variants %}
+              <tr>
+                <td class="mono">{{ variant.name|default:"—" }}</td>
+                <td class="mono tiny">{{ variant.rsid|default:"—" }}</td>
+                <td>
+                  {% if variant.clinical_significance == 'pathogenic' %}
+                    <span class="badge badge-danger">{{ variant.get_clinical_significance_display }}</span>
+                  {% elif variant.clinical_significance == 'likely_pathogenic' %}
+                    <span class="badge badge-warn">{{ variant.get_clinical_significance_display }}</span>
+                  {% elif variant.clinical_significance == 'drug_response' %}
+                    <span class="badge badge-info">{{ variant.get_clinical_significance_display }}</span>
+                  {% elif variant.clinical_significance == 'benign' or variant.clinical_significance == 'likely_benign' %}
+                    <span class="badge badge-ok">{{ variant.get_clinical_significance_display }}</span>
+                  {% else %}
+                    <span class="badge badge-muted">{{ variant.get_clinical_significance_display }}</span>
+                  {% endif %}
+                </td>
+                <td class="small">{{ variant.allele_function|default:"—" }}</td>
+                <td class="num">{{ variant.activity_value|default_if_none:"—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-bezier2"></i>
+        <h3>No variants recorded</h3>
+        <p class="small">No variants have been imported for this gene (for example from dbSNP / PharmVar).</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-clipboard2-pulse"></i> Pharmacogenomic guidance</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ pgx_guidelines|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if pgx_guidelines %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Drug</th><th>Phenotype</th><th>Evidence</th><th>Recommendation</th></tr>
+          </thead>
+          <tbody>
+            {% for guideline in pgx_guidelines %}
+              <tr>
+                <td>
+                  {% if guideline.drug %}
+                    <a href="{% url 'drugs:detail' guideline.drug.pk %}">{{ guideline.drug.name }}</a>
+                  {% else %}
+                    {{ guideline.drug_name }}
+                  {% endif %}
+                  {% if guideline.drug_class %}<div class="tiny dim">{{ guideline.drug_class }}</div>{% endif %}
+                </td>
+                <td class="small">{{ guideline.phenotype|default:"—" }}</td>
+                <td>
+                  {% if guideline.evidence_level == 'A' %}
+                    <span class="badge badge-danger">Level A</span>
+                  {% elif guideline.evidence_level == 'B' %}
+                    <span class="badge badge-warn">Level B</span>
+                  {% elif guideline.evidence_level == 'C' %}
+                    <span class="badge badge-info">Level C</span>
+                  {% elif guideline.evidence_level == 'D' %}
+                    <span class="badge badge-muted">Level D</span>
+                  {% else %}
+                    <span class="badge badge-muted">Not stated</span>
+                  {% endif %}
+                </td>
+                <td class="small">{{ guideline.recommendation|truncatechars:140 }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-clipboard2-pulse"></i>
+        <h3>No pharmacogenomic guidance</h3>
+        <p class="small">No curated gene–drug recommendations reference this gene. Import CPIC / PharmGKB guidance to populate this section.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

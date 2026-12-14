@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}GenAI research assistant{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-chat-square-text"></i> AI Analysis</span>
+    <h1>GenAI research assistant</h1>
+    <p>Source-grounded answers from retrieved PubMed evidence. Every citation points to a real record — the assistant never invents references.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'research:project_list' %}"><i class="bi bi-journal-medical"></i> Research workspace</a>
+    <a class="btn btn-ghost" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Models</a>
+    <a class="btn btn-ghost" href="{% url 'reports:list' %}"><i class="bi bi-file-earmark-pdf"></i> Reports</a>
+  </div>
+</div>
+
+<div class="alert alert-info mb-16">
+  <i class="bi bi-chat-square-text"></i>
+  <div class="alert__body">
+    <strong>Source-grounded answers only.</strong>
+    The assistant retrieves real PubMed abstracts for your question and cites them with <span class="mono">[n]</span>
+    markers. It never invents citations, PMIDs or study results, and it is not clinical advice.
+    {% if overview.llm_configured %}
+      A language model (<span class="mono">{{ overview.llm_provider }}{% if overview.llm_model %} / {{ overview.llm_model }}{% endif %}</span>) is configured.
+    {% else %}
+      No language model is configured, so answers are returned as a deterministic retrieval digest built from the retrieved abstracts.
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-4 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-cpu"></i></span>
+    <div class="kpi__label">Answer mode</div>
+    <div class="kpi__value kpi__value--md">{% if overview.llm_configured %}LLM + retrieval{% else %}Retrieval only{% endif %}</div>
+    <div class="kpi__meta">grounded in retrieved sources</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-collection"></i></span>
+    <div class="kpi__label">Sources per answer</div>
+    <div class="kpi__value">≤ {{ overview.top_k }}</div>
+    <div class="kpi__meta">ranked PubMed abstracts</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-journal-text"></i></span>
+    <div class="kpi__label">Retriever</div>
+    <div class="kpi__value kpi__value--md">TF-IDF</div>
+    <div class="kpi__meta">chunk size {{ overview.chunk_size }}</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-link-45deg"></i></span>
+    <div class="kpi__label">Source</div>
+    <div class="kpi__value kpi__value--md">PubMed</div>
+    <div class="kpi__meta">NCBI E-utilities</div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-search"></i> Ask a research question</h3>
+    <div class="card__spacer"></div>
+    <span class="badge {% if overview.llm_configured %}badge-violet{% else %}badge-info{% endif %}">
+      {% if overview.llm_configured %}{{ overview.llm_provider }}{% else %}retrieval only{% endif %}
+    </span>
+  </div>
+  <div class="card__body">
+    <form method="post" action="{% url 'ai_engine:assistant' %}">
+      {% csrf_token %}
+      <div class="form-group mb-0">
+        <label class="form-label" for="{{ form.question.id_for_label }}">{{ form.question.label }}</label>
+        {{ form.question }}
+      </div>
+      <div class="flex items-center justify-between flex-wrap gap-8 mt-12">
+        <span class="form-text mt-0">Maximum {{ overview.max_question_length }} characters. Answers are saved to your workspace.</span>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-send"></i> Ask</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if error %}
+  <div class="alert alert-danger mb-16">
+    <i class="bi bi-exclamation-octagon"></i>
+    <div class="alert__body"><strong>The assistant could not answer.</strong><p class="small mb-0">{{ error }}</p></div>
+  </div>
+{% endif %}
+
+{% if result %}
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-chat-left-text"></i> Answer</h3>
+      <div class="card__spacer"></div>
+      <span class="badge {% if result.answer_mode == 'llm' %}badge-violet{% elif result.answer_mode == 'retrieval_only' %}badge-info{% else %}badge-warn{% endif %}">
+        {{ result.answer_mode }}
+      </span>
+    </div>
+    <div class="card__body">
+      <div class="flex items-start gap-8 mb-12">
+        <i class="bi bi-question-circle muted" aria-hidden="true"></i>
+        <div class="small dim">{{ result.question }}</div>
+      </div>
+      <div class="evidence mb-0" style="white-space:pre-wrap; line-height:1.65">{{ result.answer }}</div>
+      <div class="flex justify-between items-center flex-wrap gap-8 mt-16">
+        <span class="tiny dim">
+          {% if result.llm_provider and result.llm_provider != 'none' %}Produced via {{ result.llm_provider }}{% else %}Deterministic retrieval digest{% endif %}
+        </span>
+        {% if result.analysis %}
+          <a class="btn btn-sm btn-ghost" href="{% url 'ai_engine:analysis_detail' result.analysis.pk %}">
+            <i class="bi bi-bookmark-check"></i> Saved analysis #{{ result.analysis.pk }}
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if result.notes %}
+    <div class="alert alert-info mb-16">
+      <i class="bi bi-info-circle"></i>
+      <div class="alert__body">
+        <ul class="mb-0">
+          {% for note in result.notes %}<li class="small">{{ note }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-journals"></i> Sources</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-muted">{{ result.retrieved_documents|intcomma }} documents · {{ result.retrieved_chunks|intcomma }} chunks</span>
+    </div>
+    <div class="card__body p-0">
+      {% if result.sources %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th class="num">#</th><th>Citation</th><th>Journal</th><th class="num">Relevance</th></tr></thead>
+            <tbody>
+              {% for source in result.sources %}
+                <tr>
+                  <td class="num dim">{{ forloop.counter }}</td>
+                  <td>
+                    {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener">{{ source.title|default:"Untitled record" }}</a>{% else %}{{ source.title|default:"Untitled record" }}{% endif %}
+                    <div class="tiny dim">PMID {{ source.pmid|default:"—" }}{% if source.date %} · {{ source.date }}{% endif %}</div>
+                    {% if source.snippet %}<div class="tiny dim mt-4">{{ source.snippet|truncatechars:220 }}</div>{% endif %}
+                  </td>
+                  <td class="tiny">{{ source.journal|default:"—" }}</td>
+                  <td class="num">{{ source.score|floatformat:3 }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty"><i class="bi bi-journals"></i><h3>No sources retrieved</h3><p>Either the question returned no PubMed matches, or the retrieval step could not reach the API.</p></div>
+      {% endif %}
+    </div>
+    <div class="card__foot">
+      <div class="disclaimer"><strong>Research use only.</strong> Answers are limited to the retrieved PubMed records for this question and to the configured language model. They are not clinical advice.</div>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-box"></i> Molecular context</h3>
+      <div class="card__spacer"></div>
+      <span class="badge badge-teal">Reference structure</span>
+    </div>
+    <div class="card__body">
+      <div class="grid grid-2 items-center">
+        <div class="empty" style="padding:16px 8px">
+          <i class="bi bi-chat-square-text"></i>
+          <h3>Ask your first question</h3>
+          <p>Type a research question above. The assistant retrieves PubMed abstracts, cites each source, and returns an answer you can save into your research workspace.</p>
+        </div>
+        <div>
+          <div data-generx-viewer="molecule"
+               data-src="https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/2244/SDF?record_type=3d"
+               data-format="sdf"
+               data-style="stick"
+               data-height="300px"
+               data-caption="Reference molecule · PubChem CID 2244"
+               data-title="Reference three-dimensional molecular structure"
+               data-legend="Carbon:#909090,Hydrogen:#f8fafc,Oxygen:#ff3b30"
+               data-fallback="The reference 3D molecule could not be loaded — PubChem access may be blocked on this network."></div>
+          <p class="tiny dim mt-10 mb-0">Reference structure retrieved live from PubChem. It is displayed for visual context only and carries no answer-specific meaning.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

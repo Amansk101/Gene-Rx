@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Edit project{% else %}New project{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-journal-medical"></i> Research</span>
+    <h1>{% if is_edit %}Edit research project{% else %}New research project{% endif %}</h1>
+    <p>{% if is_edit %}Update the project details, scope and linked entities.{% else %}Define your research question and scope, then link the drugs and diseases in play.{% endif %}</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-sm btn-ghost" href="{% if is_edit %}{% url 'research:project_detail' form.instance.pk %}{% else %}{% url 'research:project_list' %}{% endif %}"><i class="bi bi-arrow-left"></i> {% if is_edit %}Back to project{% else %}All projects{% endif %}</a>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-journal-medical"></i> {% if is_edit %}Edit research project{% else %}New research project{% endif %}</h3>
+    </div>
+    <div class="card__body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger"><i class="bi bi-exclamation-octagon"></i><div class="alert__body">{{ form.non_field_errors }}</div></div>
+        {% endif %}
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.title.id_for_label }}">Title <span class="req">*</span></label>
+          {{ form.title }}
+          {% for e in form.title.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.objective.id_for_label }}">Objective</label>
+          {{ form.objective }}
+          {% if form.objective.help_text %}<div class="form-text">{{ form.objective.help_text }}</div>{% endif %}
+          {% for e in form.objective.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.description.id_for_label }}">Description</label>
+          {{ form.description }}
+          {% for e in form.description.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
+            {{ form.status }}
+            {% for e in form.status.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="{{ form.tags.id_for_label }}">Tags</label>
+            {{ form.tags }}
+            {% if form.tags.help_text %}<div class="form-text">{{ form.tags.help_text }}</div>{% endif %}
+            {% for e in form.tags.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="{{ form.drugs.id_for_label }}">Drugs</label>
+            {{ form.drugs }}
+            {% if form.drugs.help_text %}<div class="form-text">{{ form.drugs.help_text }}</div>{% endif %}
+            {% for e in form.drugs.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="{{ form.diseases.id_for_label }}">Diseases</label>
+            {{ form.diseases }}
+            {% if form.diseases.help_text %}<div class="form-text">{{ form.diseases.help_text }}</div>{% endif %}
+            {% for e in form.diseases.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-check" for="{{ form.is_private.id_for_label }}">
+            {{ form.is_private }}
+            <span>Private project (visible only to you and authorised reviewers)</span>
+          </label>
+          {% for e in form.is_private.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+
+        <div class="flex gap-12 mt-8">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> {% if is_edit %}Save changes{% else %}Create project{% endif %}</button>
+          <a class="btn" href="{% if is_edit %}{% url 'research:project_detail' form.instance.pk %}{% else %}{% url 'research:project_list' %}{% endif %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__body">
+      <h3><i class="bi bi-lightbulb"></i> Guidance</h3>
+      <p class="small muted">State a falsifiable objective, link the drugs and diseases in scope, and capture method notes as you run analyses so the reasoning stays reproducible.</p>
+      <div class="divider"></div>
+      <div class="disclaimer"><strong>Reminder.</strong> Analyses are decision-support signals for research, not clinical guidance. Verify every result against primary evidence before drawing conclusions.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

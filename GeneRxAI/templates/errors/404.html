@@ -1,0 +1,15 @@
+{% extends "base_public.html" %}
+{% block title %}Page not found{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="section__inner text-center">
+    <div class="error-code error-code--info">404</div>
+    <h1>This page could not be found</h1>
+    <p class="muted">The resource you requested does not exist or has been moved.</p>
+    <div class="flex gap-10 justify-center mt-16">
+      <a class="btn btn-primary" href="{% url 'core:landing' %}">Back to home</a>
+      <a class="btn" href="{% url 'dashboard:home' %}">Open dashboard</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

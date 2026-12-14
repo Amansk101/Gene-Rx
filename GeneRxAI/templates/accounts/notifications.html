@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-bell"></i> Account</span>
+    <h1>Notifications</h1>
+    <p>Your recent account and research activity across the platform.</p>
+  </div>
+  <div class="page-head__actions">
+    {% if unread %}
+      <button class="btn" type="button" data-notif-read="{% url 'accounts:notifications_read' %}">
+        <i class="bi bi-check2-all"></i> Mark all as read
+      </button>
+    {% endif %}
+    <a class="btn btn-ghost" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i> My profile</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-clock-history"></i> Recent activity</h3>
+    <div class="card__spacer"></div>
+    {% if unread %}
+      <span class="badge badge-warn">{{ unread }} unread</span>
+    {% else %}
+      <span class="badge badge-ok"><i class="bi bi-check2"></i> All caught up</span>
+    {% endif %}
+  </div>
+  <div class="card__body">
+    {% if activities %}
+      <div class="timeline">
+        {% for activity in activities %}
+          <div class="timeline__item">
+            <div>
+              <strong>{{ activity.get_action_display }}</strong>
+              <span class="muted small">{{ activity.description|default:"Activity recorded" }}</span>
+            </div>
+            <div class="tiny dim">{{ activity.created_at|date:"Y-m-d H:i" }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-bell-slash"></i>
+        <h3>No notifications yet</h3>
+        <p class="small">Your recent account and research activity will appear here.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Molecular Analysis{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-hexagon"></i> Molecular analysis</span>
+    <h1>Molecular Analysis</h1>
+    <p>Physicochemical descriptors and a 3D conformer pulled live from the public PubChem record for any CID, compound name or SMILES string.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{% url 'drugs:list' %}"><i class="bi bi-capsule"></i> Drug catalogue</a>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-search"></i> Look up a compound</h3></div>
+  <div class="card__body">
+    <form method="get" class="flex flex-wrap gap-10 items-end" role="search">
+      <div class="form-group flex-1" style="min-width:260px">
+        <label class="form-label" for="molecular-q">CID, compound name or SMILES</label>
+        <input class="input" type="text" id="molecular-q" name="q" value="{{ query }}"
+               placeholder="e.g. 2244, aspirin, or CC(=O)OC1=CC=CC=C1C(=O)O" autocomplete="off">
+      </div>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-bezier2"></i> Analyse</button>
+    </form>
+    {% if examples %}
+      <div class="flex flex-wrap items-center gap-8 mt-12">
+        <span class="tiny dim">Catalogue examples:</span>
+        {% for drug in examples %}
+          <a class="chip" href="{% url 'drugs:molecular' %}?q={{ drug.pubchem_cid }}">{{ drug.name }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if error %}
+  <div class="alert alert-danger mb-16">
+    <i class="bi bi-exclamation-octagon"></i>
+    <div class="alert__body">
+      <strong>Lookup failed.</strong>
+      <div class="small">{{ error }}</div>
+    </div>
+  </div>
+{% endif %}
+
+{% if result %}
+  <div class="grid grid-2 mb-16">
+    <div class="card">
+      <div class="card__head">
+        <h3><i class="bi bi-fingerprint"></i> {{ result.title }}</h3>
+        <div class="card__spacer"></div>
+        <span class="badge badge-teal">CID {{ result.cid }}</span>
+      </div>
+      <div class="card__body">
+        <div class="definition-list">
+          <dt>IUPAC name</dt><dd>{{ result.iupac_name|default:"—" }}</dd>
+          <dt>InChIKey</dt><dd class="mono truncate">{{ result.inchi_key|default:"—" }}</dd>
+          <dt>PubChem record</dt>
+          <dd><a href="{{ result.record_url }}" target="_blank" rel="noopener">compound/{{ result.cid }}</a></dd>
+          {% if result.local_drug %}
+            <dt>Local catalogue</dt>
+            <dd><a href="{% url 'drugs:detail' result.local_drug.pk %}">{{ result.local_drug.name }}</a></dd>
+          {% endif %}
+        </div>
+        {% if result.smiles %}
+          <div class="mt-16">
+            <div class="form-label">SMILES</div>
+            <pre class="code-block" style="white-space:pre-wrap;word-break:break-all">{{ result.smiles }}</pre>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head"><h3><i class="bi bi-box"></i> 3D conformer</h3></div>
+      <div class="card__body">
+        <div data-generx-viewer="molecule"
+             data-src="{{ result.structure_3d_url }}"
+             data-format="sdf"
+             data-style="stick"
+             data-height="360px"
+             data-caption="PubChem CID {{ result.cid }} · 3D conformer"
+             data-title="Three-dimensional molecular structure of {{ result.title }}"
+             data-legend="Carbon:#909090,Hydrogen:#f8fafc,Oxygen:#ff3b30,Nitrogen:#3b6bff"
+             data-fallback="PubChem did not return a 3D conformer for this compound. The 2D descriptor record above is unaffected."></div>
+        <p class="tiny dim mt-10 mb-0">Computed and served by PubChem. Source data © NCBI PubChem.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-rulers"></i> Computed descriptors</h3>
+      <div class="card__spacer"></div>
+      <span class="small dim">Source: PubChem</span>
+    </div>
+    <div class="card__body p-0">
+      {% if result.rows %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Descriptor</th><th class="num">Value</th></tr></thead>
+            <tbody>
+              {% for row in result.rows %}
+                <tr>
+                  <td>{{ row.label }}</td>
+                  <td class="num mono">{{ row.value }}{% if row.unit %} {{ row.unit }}{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-rulers"></i>
+          <h3>No descriptors returned</h3>
+          <p class="small">PubChem did not return any computed descriptors for this compound.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card mb-16">
+    <div class="card__head">
+      <h3><i class="bi bi-cpu"></i> Local RDKit descriptors</h3>
+      <div class="card__spacer"></div>
+      {% if result.rdkit %}<span class="badge badge-ok">RDKit</span>{% else %}<span class="badge badge-muted">Unavailable</span>{% endif %}
+    </div>
+    <div class="card__body">
+      {% if result.rdkit %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Descriptor</th><th class="num">Value</th></tr></thead>
+            <tbody>
+              {% for row in result.rdkit %}
+                <tr><td>{{ row.label }}</td><td class="num mono">{{ row.value }}{% if row.unit %} {{ row.unit }}{% endif %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small dim mb-0">
+          The optional <code>rdkit</code> toolkit is not installed in this environment, so locally-computed
+          descriptors are unavailable. The PubChem descriptors above are unaffected.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    <strong>Research use only.</strong> Descriptors are reproduced from PubChem's computed records and are not
+    statements about efficacy, safety or clinical behaviour of any compound.
+  </div>
+{% elif not error %}
+  <div class="card">
+    <div class="card__body">
+      <div class="empty">
+        <i class="bi bi-hexagon"></i>
+        <h3>Nothing analysed yet</h3>
+        <p class="small">Enter a PubChem CID, a compound name, or a SMILES string above to load its descriptors and 3D structure.</p>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

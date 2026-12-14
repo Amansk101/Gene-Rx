@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Diseases &amp; Genes{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-activity"></i> Disease &amp; gene catalogue</span>
+    <h1>Diseases &amp; Genes</h1>
+    <p>Ontology-linked diseases, their associated genes and pharmacogene coverage — every value is drawn from imported records.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-primary" href="{% url 'drugs:list' %}"><i class="bi bi-capsule"></i> Drug catalogue</a>
+    <a class="btn btn-ghost" href="{% url 'ai_engine:repurposing' %}"><i class="bi bi-diagram-3"></i> Repurposing engine</a>
+  </div>
+</div>
+
+<div class="grid grid-auto mb-16">
+  {% for kpi in kpis %}
+    <div class="card kpi">
+      <span class="kpi__icon"><i class="bi {{ kpi.icon }}"></i></span>
+      <div class="kpi__label">{{ kpi.label }}</div>
+      <div class="kpi__value">{{ kpi.value|intcomma }}</div>
+      <div class="kpi__meta">{{ kpi.meta }}</div>
+    </div>
+  {% endfor %}
+</div>
+
+<div data-tabs>
+  <div class="tabs" role="tablist">
+    <button class="tab {% if active_tab == 'diseases' %}active{% endif %}" data-tab-target="diseases" role="tab">
+      <i class="bi bi-activity"></i> Diseases
+      <span class="badge badge-muted">{{ disease_total|intcomma }}</span>
+    </button>
+    <button class="tab {% if active_tab == 'genes' %}active{% endif %}" data-tab-target="genes" role="tab">
+      <i class="bi bi-diagram-2"></i> Genes
+      <span class="badge badge-muted">{{ gene_total|intcomma }}</span>
+    </button>
+  </div>
+
+  {# ------------------------------------------------ Diseases panel #}
+  <div data-tab-panel="diseases" {% if active_tab != 'diseases' %}class="hidden"{% endif %}>
+    <div class="card mb-16">
+      <div class="card__body">
+        <form method="get" action="{% url 'diseases:list' %}" class="form-row items-center">
+          <input type="hidden" name="tab" value="diseases">
+          <div class="flex-1">
+            <input class="form-control" type="search" name="q" value="{{ q }}"
+                   placeholder="Search disease name or ontology ID…"
+                   data-filter-input="#disease-table" aria-label="Search diseases">
+          </div>
+          <div class="filter-aside">
+            <select class="form-select" name="category" aria-label="Disease category">
+              <option value="">All categories</option>
+              {% for value, label in category_choices %}
+                <option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Search</button>
+          {% if q or selected_category %}
+            <a class="btn btn-ghost" href="{% url 'diseases:list' %}"><i class="bi bi-x-lg"></i> Clear</a>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h3><i class="bi bi-activity"></i> Diseases</h3>
+        <div class="card__spacer"></div>
+        <span class="badge badge-muted">{{ disease_total|intcomma }} result{{ disease_total|pluralize }}</span>
+      </div>
+      <div class="card__body p-0">
+        {% if diseases %}
+          <div class="table-wrap">
+            <table class="table" id="disease-table">
+              <thead>
+                <tr>
+                  <th>Disease</th>
+                  <th>Ontology</th>
+                  <th>Category</th>
+                  <th class="num">Genes</th>
+                  <th class="num">Drugs</th>
+                  <th class="text-right">Detail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for disease in diseases %}
+                  <tr>
+                    <td><a href="{% url 'diseases:detail' disease.pk %}">{{ disease.name }}</a></td>
+                    <td class="mono tiny">
+                      {{ disease.ontology_id|default:"—" }}
+                      {% if disease.ontology_source %}<div class="dim">{{ disease.ontology_source }}</div>{% endif %}
+                    </td>
+                    <td><span class="badge badge-info">{{ disease.get_category_display }}</span></td>
+                    <td class="num">{{ disease.gene_count }}</td>
+                    <td class="num">{{ disease.drug_count }}</td>
+                    <td class="text-right"><a class="btn btn-sm" href="{% url 'diseases:detail' disease.pk %}">View</a></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="empty">
+            <i class="bi bi-activity"></i>
+            <h3>No diseases found</h3>
+            {% if q or selected_category %}
+              <p class="small">No records match the current filters.</p>
+              <a class="btn btn-sm btn-ghost" href="{% url 'diseases:list' %}"><i class="bi bi-x-lg"></i> Reset filters</a>
+            {% else %}
+              <p class="small">No disease records have been imported yet. Import an ontology-linked disease dataset (EFO / MONDO) to populate this list.</p>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+      {% if disease_page.paginator.num_pages > 1 %}
+        <div class="card__foot flex items-center justify-between">
+          <span class="small dim">Showing {{ disease_page.start_index }}–{{ disease_page.end_index }} of {{ disease_page.paginator.count|intcomma }}</span>
+          <div class="flex gap-8">
+            {% if disease_page.has_previous %}
+              <a class="btn btn-sm" href="?{{ base_qs }}&amp;page={{ disease_page.previous_page_number }}"><i class="bi bi-chevron-left"></i> Prev</a>
+            {% endif %}
+            <span class="btn btn-sm disabled">Page {{ disease_page.number }} / {{ disease_page.paginator.num_pages }}</span>
+            {% if disease_page.has_next %}
+              <a class="btn btn-sm" href="?{{ base_qs }}&amp;page={{ disease_page.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# --------------------------------------------------- Genes panel #}
+  <div data-tab-panel="genes" {% if active_tab != 'genes' %}class="hidden"{% endif %}>
+    <div class="card mb-16">
+      <div class="card__body">
+        <form method="get" action="{% url 'diseases:list' %}" class="form-row items-center">
+          <input type="hidden" name="tab" value="genes">
+          <div class="flex-1">
+            <input class="form-control" type="search" name="q" value="{{ q }}"
+                   placeholder="Search gene symbol or name…"
+                   data-filter-input="#gene-table" aria-label="Search genes">
+          </div>
+          <label class="form-check nowrap">
+            <input type="checkbox" name="pgx" value="1" {% if pgx_only %}checked{% endif %}>
+            <span>Pharmacogenes only</span>
+          </label>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Search</button>
+          {% if q or pgx_only %}
+            <a class="btn btn-ghost" href="{% url 'diseases:list' %}?tab=genes"><i class="bi bi-x-lg"></i> Clear</a>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h3><i class="bi bi-diagram-2"></i> Genes</h3>
+        <div class="card__spacer"></div>
+        <span class="badge badge-muted">{{ gene_total|intcomma }} result{{ gene_total|pluralize }}</span>
+      </div>
+      <div class="card__body p-0">
+        {% if genes %}
+          <div class="table-wrap">
+            <table class="table" id="gene-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Name</th>
+                  <th>Chromosome</th>
+                  <th>PGx</th>
+                  <th class="num">Targets</th>
+                  <th class="num">Diseases</th>
+                  <th class="text-right">Detail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for gene in genes %}
+                  <tr>
+                    <td><a class="mono" href="{% url 'diseases:gene_detail' gene.pk %}">{{ gene.symbol }}</a></td>
+                    <td class="truncate">{{ gene.name|default:"—" }}</td>
+                    <td class="mono tiny">{{ gene.chromosome|default:"—" }}</td>
+                    <td>
+                      {% if gene.is_pharmacogene %}
+                        <span class="badge badge-teal">Pharmacogene</span>
+                      {% else %}
+                        <span class="badge badge-muted">—</span>
+                      {% endif %}
+                    </td>
+                    <td class="num">{{ gene.target_count }}</td>
+                    <td class="num">{{ gene.disease_count }}</td>
+                    <td class="text-right"><a class="btn btn-sm" href="{% url 'diseases:gene_detail' gene.pk %}">View</a></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="empty">
+            <i class="bi bi-diagram-2"></i>
+            <h3>No genes found</h3>
+            {% if q or pgx_only %}
+              <p class="small">No records match the current filters.</p>
+              <a class="btn btn-sm btn-ghost" href="{% url 'diseases:list' %}?tab=genes"><i class="bi bi-x-lg"></i> Reset filters</a>
+            {% else %}
+              <p class="small">No gene records have been imported yet. Import a gene reference set (HGNC / Open Targets) to populate this list.</p>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+      {% if gene_page.paginator.num_pages > 1 %}
+        <div class="card__foot flex items-center justify-between">
+          <span class="small dim">Showing {{ gene_page.start_index }}–{{ gene_page.end_index }} of {{ gene_page.paginator.count|intcomma }}</span>
+          <div class="flex gap-8">
+            {% if gene_page.has_previous %}
+              <a class="btn btn-sm" href="?{{ base_qs }}&amp;gpage={{ gene_page.previous_page_number }}"><i class="bi bi-chevron-left"></i> Prev</a>
+            {% endif %}
+            <span class="btn btn-sm disabled">Page {{ gene_page.number }} / {{ gene_page.paginator.num_pages }}</span>
+            {% if gene_page.has_next %}
+              <a class="btn btn-sm" href="?{{ base_qs }}&amp;gpage={{ gene_page.next_page_number }}">Next <i class="bi bi-chevron-right"></i></a>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

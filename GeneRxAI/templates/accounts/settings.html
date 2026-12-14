@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Account settings{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-sliders"></i> Account</span>
+    <h1>Account settings</h1>
+    <p>Manage your email, interface preferences, password and active sessions.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i> View profile</a>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-sliders"></i> Preferences</h3></div>
+    <div class="card__body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if preferences_form.non_field_errors %}
+          <div class="alert alert-danger"><i class="bi bi-exclamation-octagon"></i><div class="alert__body">{% for e in preferences_form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div></div>
+        {% endif %}
+        <div class="form-group">
+          <label class="form-label" for="{{ preferences_form.theme.id_for_label }}">Interface theme</label>
+          {{ preferences_form.theme }}
+          {% for e in preferences_form.theme.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+          <div class="form-text">{{ preferences_form.theme.help_text }}</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="{{ preferences_form.profile_visibility.id_for_label }}">Profile visibility</label>
+          {{ preferences_form.profile_visibility }}
+          {% for e in preferences_form.profile_visibility.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+          <div class="form-text">{{ preferences_form.profile_visibility.help_text }}</div>
+        </div>
+        <div class="form-group">
+          <div class="form-check">
+            {{ preferences_form.email_notifications }}
+            <span>
+              <label for="{{ preferences_form.email_notifications.id_for_label }}">Email notifications</label>
+              <span class="form-text d-block">{{ preferences_form.email_notifications.help_text }}</span>
+            </span>
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="form-check">
+            {{ preferences_form.analysis_notifications }}
+            <span>
+              <label for="{{ preferences_form.analysis_notifications.id_for_label }}">Analysis notifications</label>
+              <span class="form-text d-block">{{ preferences_form.analysis_notifications.help_text }}</span>
+            </span>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit" name="update_preferences" value="1"><i class="bi bi-check-lg"></i> Save preferences</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-envelope-at"></i> Email address</h3></div>
+    <div class="card__body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label" for="{{ settings_form.email.id_for_label }}">Email</label>
+          {{ settings_form.email }}
+          {% for e in settings_form.email.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+        </div>
+        <button class="btn btn-primary" type="submit" name="update_email" value="1"><i class="bi bi-check-lg"></i> Save email</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-key"></i> Change password</h3></div>
+    <div class="card__body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if password_form.non_field_errors %}
+          <div class="alert alert-danger"><i class="bi bi-exclamation-octagon"></i><div class="alert__body">{% for e in password_form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div></div>
+        {% endif %}
+        {% for field in password_form %}
+          <div class="form-group">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for e in field.errors %}<div class="form-error">{{ e }}</div>{% endfor %}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button class="btn btn-primary" type="submit" name="change_password" value="1"><i class="bi bi-shield-lock"></i> Change password</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-hdd-network"></i> Active sessions</h3></div>
+    <div class="card__body">
+      <p class="small muted">Devices currently signed in to your account. Revoke any session you do not recognise.</p>
+      <div class="flex flex-col gap-12">
+        {% for s in sessions %}
+          <div class="flex items-center gap-12">
+            <i class="bi bi-display"></i>
+            <span class="flex-1">
+              <strong class="truncate d-block">{{ s.user_agent }}</strong>
+              <span class="tiny muted">{{ s.preview }}{% if s.ip_address %} · {{ s.ip_address }}{% endif %} · expires {{ s.expires_at|date:"M j, Y H:i" }}</span>
+            </span>
+            {% if s.is_current %}
+              <span class="badge badge-teal">This device</span>
+            {% else %}
+              <form method="post" data-no-loading>
+                {% csrf_token %}
+                <input type="hidden" name="session_key" value="{{ s.key }}">
+                <button class="btn btn-sm btn-danger" type="submit" name="revoke_session" value="1" data-confirm="Sign out this session?"><i class="bi bi-box-arrow-right"></i> Revoke</button>
+              </form>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="empty"><i class="bi bi-display"></i><h3>No active sessions</h3><p class="small">You are not signed in anywhere else.</p></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card span-2">
+    <div class="card__head"><h3><i class="bi bi-shield-exclamation"></i> Security &amp; safety</h3></div>
+    <div class="card__body">
+      <p class="small muted">GeneRx AI is a research prototype. It does not provide medical advice, diagnosis or treatment. Do not use outputs for clinical decisions without qualified professional review.</p>
+      <div class="flex gap-10 flex-wrap">
+        <a class="btn" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i> View profile</a>
+        <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn btn-danger" type="submit"><i class="bi bi-box-arrow-right"></i> Sign out</button></form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

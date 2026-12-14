@@ -1,0 +1,15 @@
+{% extends "base_public.html" %}
+{% block title %}Access denied{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="section__inner text-center">
+    <div class="error-code error-code--warn">403</div>
+    <h1>Access denied</h1>
+    <p class="muted">Your role does not permit access to this resource. Genetic and patient-linked data are restricted to authorised roles.</p>
+    <div class="flex gap-10 justify-center mt-16">
+      <a class="btn btn-primary" href="{% url 'dashboard:home' %}">Back to dashboard</a>
+      <a class="btn" href="{% url 'core:landing' %}">Home</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

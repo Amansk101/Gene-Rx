@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Training job #{{ job.pk }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-list-check"></i> Training job</span>
+    <h1>Training job #{{ job.pk }}</h1>
+    <p>{{ job.model.name }} · {{ job.get_status_display }}{% if job.started_at %} · started {{ job.started_at|date:"Y-m-d H:i" }}{% endif %}</p>
+  </div>
+  <div class="page-head__actions">
+    <span class="badge {% if job.status == 'succeeded' %}badge-ok{% elif job.status == 'failed' %}badge-danger{% elif job.status == 'blocked' %}badge-warn{% else %}badge-muted{% endif %}">{{ job.get_status_display }}</span>
+    <a class="btn" href="{% url 'ai_engine:model_detail' job.model.slug %}"><i class="bi bi-cpu"></i> {{ job.model.name }}</a>
+    <a class="btn btn-ghost" href="{% url 'ai_engine:job_list' %}"><i class="bi bi-arrow-left"></i> All jobs</a>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-hash"></i></span>
+    <div class="kpi__label">Job</div>
+    <div class="kpi__value">#{{ job.pk }}</div>
+    <div class="kpi__meta">{{ job.execution_mode }} execution</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-shuffle"></i></span>
+    <div class="kpi__label">Random seed</div>
+    <div class="kpi__value">{{ job.random_seed }}</div>
+    <div class="kpi__meta">reproducible split</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-stopwatch"></i></span>
+    <div class="kpi__label">Duration</div>
+    <div class="kpi__value kpi__value--md">{% if job.duration_seconds is not None %}{{ job.duration_seconds }}s{% else %}—{% endif %}</div>
+    <div class="kpi__meta">{% if job.started_at %}{{ job.started_at|date:"Y-m-d H:i" }}{% else %}not started{% endif %}</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-layers"></i></span>
+    <div class="kpi__label">Produced version</div>
+    <div class="kpi__value kpi__value--md">{% if job.produced_version %}v{{ job.produced_version.version }}{% else %}—{% endif %}</div>
+    <div class="kpi__meta">{% if job.produced_version %}{{ job.produced_version.algorithm }}{% else %}no artifact registered{% endif %}</div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-info-circle"></i> Run detail</h3></div>
+  <div class="card__body">
+    <dl class="definition-list">
+      <dt>Model</dt><dd><a href="{% url 'ai_engine:model_detail' job.model.slug %}">{{ job.model.name }}</a></dd>
+      <dt>Status</dt><dd>{{ job.get_status_display }}</dd>
+      <dt>Execution mode</dt><dd>{{ job.execution_mode }}</dd>
+      <dt>Requested by</dt><dd>{{ job.requested_by.display_name|default:"system" }}</dd>
+      <dt>Dataset snapshot</dt><dd>{{ job.dataset_version|default:"—" }}</dd>
+      <dt>Created</dt><dd>{{ job.created_at|date:"Y-m-d H:i" }}</dd>
+      <dt>Finished</dt><dd>{% if job.finished_at %}{{ job.finished_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</dd>
+    </dl>
+  </div>
+</div>
+
+{% if job.error_message %}
+  <div class="alert alert-danger mb-16">
+    <i class="bi bi-exclamation-octagon"></i>
+    <div class="alert__body"><strong>Outcome message.</strong><p class="small mb-0">{{ job.error_message }}</p></div>
+  </div>
+{% endif %}
+
+<div class="grid grid-2 mb-16">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-sliders"></i> Hyperparameters</h3></div>
+    {% if job.hyperparameters %}
+      <div class="card__body p-0">
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Parameter</th><th class="num">Value</th></tr></thead>
+          <tbody>
+            {% for key, value in job.hyperparameters.items %}
+              <tr><td class="mono tiny">{{ key }}</td><td class="num">{{ value }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table></div>
+      </div>
+    {% else %}
+      <div class="card__body"><span class="small dim">No hyperparameters recorded (the run did not reach model fitting).</span></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-activity"></i> Metrics</h3></div>
+    {% if job.metrics %}
+      <div class="card__body p-0">
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Metric</th><th class="num">Value</th></tr></thead>
+          <tbody>
+            {% for key, value in job.metrics.items %}
+              <tr><td class="mono tiny">{{ key }}</td><td class="num">{{ value }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table></div>
+      </div>
+    {% else %}
+      <div class="card__body"><span class="small dim">No metrics recorded.</span></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head"><h3><i class="bi bi-terminal"></i> Run log</h3></div>
+  <div class="card__body">
+    {% if job.log %}
+      <pre class="mono small" style="white-space:pre-wrap; margin:0">{{ job.log }}</pre>
+    {% else %}
+      <span class="small dim">No log recorded.</span>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

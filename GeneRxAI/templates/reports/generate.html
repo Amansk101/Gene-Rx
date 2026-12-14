@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Generate report{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-file-earmark-plus"></i> Reports</span>
+    <h1>Generate report</h1>
+    <p>Build a PDF report from one of your saved analyses.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-sm btn-ghost" href="{% url 'reports:list' %}"><i class="bi bi-arrow-left"></i> All reports</a>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-file-earmark-pdf"></i> Generate report</h3></div>
+    <div class="card__body">
+      {% if analysis_count %}
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="form-group">
+            <label class="form-label" for="analysis">Analysis <span class="req">*</span></label>
+            <select class="form-select" id="analysis" name="analysis" required>
+              <option value="">Select a saved analysis…</option>
+              {% for a in analyses %}
+                <option value="{{ a.pk }}" {% if selected_analysis_id == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.title|truncatechars:70 }} — {{ a.get_analysis_type_display }} ({{ a.created_at|date:"Y-m-d" }})</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Only saved analyses you are permitted to view are listed.</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="report_type">Report type <span class="req">*</span></label>
+            <select class="form-select" id="report_type" name="report_type" required>
+              {% for value, label in report_types %}
+                <option value="{{ value }}" {% if selected_analysis and selected_analysis.analysis_type == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="title">Title</label>
+            <input class="form-control" type="text" id="title" name="title" placeholder="Leave blank to name it from the analysis">
+          </div>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-file-earmark-pdf"></i> Generate PDF</button>
+        </form>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-graph-up"></i>
+          <h3>No saved analyses</h3>
+          <p class="small">Run and save an analysis first, then return here to generate a PDF report.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-list-check"></i> What the PDF contains</h3></div>
+    <div class="card__body">
+      <ol class="small muted">
+        <li>A title page with the report type, timestamp and your name and role.</li>
+        <li>An analysis summary (title, type, method and linked model version).</li>
+        <li>The input payload that produced the result.</li>
+        <li>The results, flattened into readable tables.</li>
+        <li>The evidence records attached to the analysis.</li>
+        <li>Explainability and model notes.</li>
+        <li>A mandatory limitations and responsible-use statement.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+{% endblock %}

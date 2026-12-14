@@ -1,0 +1,86 @@
+{% load static %}
+<aside class="sidebar no-print" aria-label="Primary navigation">
+  <div class="sidebar__brand">
+    <img src="{% static 'images/logo.svg' %}" alt="" width="34" height="34">
+    <span class="sidebar__brand-text">
+      <strong>GeneRx AI</strong>
+      <span>Pharmacogenomics</span>
+    </span>
+    <button class="btn btn-ghost btn-sm ms-auto d-none d-lg-inline-flex sidebar__collapse" data-sidebar-collapse aria-label="Collapse navigation" title="Collapse navigation">
+      <i class="bi bi-chevron-double-left"></i>
+    </button>
+    <button class="btn btn-ghost btn-sm ms-auto d-lg-none" data-sidebar-toggle aria-label="Close navigation">
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+
+  <nav class="sidebar__nav">
+    <div class="nav-label">Overview</div>
+    <a class="nav-item {% if request.resolver_match.namespace == 'dashboard' %}active{% endif %}" href="{% url 'dashboard:home' %}" data-label="Dashboard">
+      <i class="bi bi-grid-1x2"></i><span class="nav-text">Dashboard</span>
+    </a>
+
+    <div class="nav-label">Research</div>
+    <a class="nav-item {% if request.resolver_match.namespace == 'ai_engine' and 'repurpos' in request.path %}active{% endif %}" href="{% url 'ai_engine:repurposing' %}" data-label="Drug Repurposing">
+      <i class="bi bi-diagram-3"></i><span class="nav-text">Drug Repurposing</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'pharmacogenomics' %}active{% endif %}" href="{% url 'pharmacogenomics:analyzer' %}" data-label="Pharmacogenomics">
+      <i class="bi bi-person-badge"></i><span class="nav-text">Pharmacogenomics</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'interactions' %}active{% endif %}" href="{% url 'interactions:checker' %}" data-label="Drug Interactions">
+      <i class="bi bi-shuffle"></i><span class="nav-text">Drug Interactions</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'adverse_reactions' %}active{% endif %}" href="{% url 'adverse_reactions:analyzer' %}" data-label="Adverse Reactions">
+      <i class="bi bi-exclamation-diamond"></i><span class="nav-text">Adverse Reactions</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'ai_engine' and 'explainab' in request.path %}active{% endif %}" href="{% url 'ai_engine:explainability' %}" data-label="Explainable AI">
+      <i class="bi bi-diagram-2"></i><span class="nav-text">Explainable AI</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'reports' %}active{% endif %}" href="{% url 'reports:list' %}" data-label="Reports">
+      <i class="bi bi-file-earmark-pdf"></i><span class="nav-text">Reports</span>
+    </a>
+
+    <div class="nav-label">Intelligence</div>
+    <a class="nav-item {% if request.resolver_match.namespace == 'ai_engine' and 'assistant' in request.path %}active{% endif %}" href="{% url 'ai_engine:assistant' %}" data-label="AI Research Assistant">
+      <i class="bi bi-chat-square-text"></i><span class="nav-text">AI Research Assistant</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'drugs' and 'molecular' in request.path %}active{% endif %}" href="{% url 'drugs:molecular' %}" data-label="Molecular Analysis">
+      <i class="bi bi-hexagon-multiple"></i><span class="nav-text">Molecular Analysis</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'research' %}active{% endif %}" href="{% url 'research:project_list' %}" data-label="Research Workspace">
+      <i class="bi bi-journal-medical"></i><span class="nav-text">Research Workspace</span>
+    </a>
+
+    <div class="nav-label">Biomedical Data</div>
+    <a class="nav-item {% if request.resolver_match.namespace == 'drugs' and 'molecular' not in request.path and 'compare' not in request.path %}active{% endif %}" href="{% url 'drugs:list' %}" data-label="Drugs">
+      <i class="bi bi-capsule"></i><span class="nav-text">Drugs</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'drugs' and 'compare' in request.path %}active{% endif %}" href="{% url 'drugs:compare' %}" data-label="Drug Comparison">
+      <i class="bi bi-columns-gap"></i><span class="nav-text">Drug Comparison</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'diseases' %}active{% endif %}" href="{% url 'diseases:list' %}" data-label="Diseases &amp; Genes">
+      <i class="bi bi-activity"></i><span class="nav-text">Diseases &amp; Genes</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.namespace == 'genomics' %}active{% endif %}" href="{% url 'genomics:profile_list' %}" data-label="Genetic Profiles">
+      <i class="bi bi-file-earmark-medical"></i><span class="nav-text">Genetic Profiles</span>
+    </a>
+
+    <div class="nav-label">System</div>
+    <a class="nav-item {% if request.resolver_match.url_name == 'notifications' %}active{% endif %}" href="{% url 'accounts:notifications' %}" data-label="Notifications">
+      <i class="bi bi-bell"></i><span class="nav-text">Notifications</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}" href="{% url 'accounts:settings' %}" data-label="Settings">
+      <i class="bi bi-gear"></i><span class="nav-text">Settings</span>
+    </a>
+    <a class="nav-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}" data-label="Profile">
+      <i class="bi bi-person"></i><span class="nav-text">Profile</span>
+    </a>
+
+    {% if request.user.is_authenticated and request.user.is_administrator %}
+      <div class="nav-label">Administration</div>
+      <a class="nav-item {% if request.resolver_match.namespace == 'administration' %}active{% endif %}" href="{% url 'administration:home' %}" data-label="Admin Console">
+        <i class="bi bi-shield-lock"></i><span class="nav-text">Admin Console</span>
+      </a>
+    {% endif %}
+  </nav>
+</aside>

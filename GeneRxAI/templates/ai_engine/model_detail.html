@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ model.name }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-cpu"></i> {{ model.get_task_type_display }}</span>
+    <h1>{{ model.name }}</h1>
+    <p>{{ model.description|default:"No description recorded for this model." }}</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-arrow-left"></i> All models</a>
+  </div>
+</div>
+
+<div class="flex flex-wrap items-center gap-8 mb-16">
+  <span class="badge {% if model.is_available %}badge-ok{% else %}badge-warn{% endif %}">
+    <i class="bi {% if model.is_available %}bi-check-circle{% else %}bi-exclamation-circle{% endif %}"></i>
+    {% if model.is_available %}Ready{% else %}Untrained{% endif %}
+  </span>
+  <span class="badge badge-violet">{{ model.get_task_type_display }}</span>
+  {% if active %}<span class="badge badge-teal">Active v{{ active.version }}</span>{% endif %}
+</div>
+
+<div class="grid grid-4 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-check2-circle"></i></span>
+    <div class="kpi__label">Status</div>
+    <div class="kpi__value kpi__value--md">{% if model.is_available %}Ready{% else %}Untrained{% endif %}</div>
+    <div class="kpi__meta">{{ model.version_count }} version{{ model.version_count|pluralize }}</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-tag"></i></span>
+    <div class="kpi__label">Predicts</div>
+    <div class="kpi__value kpi__value--sm">{{ model.target_label|default:"—" }}</div>
+    <div class="kpi__meta">target label</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-cpu"></i></span>
+    <div class="kpi__label">Active version</div>
+    <div class="kpi__value kpi__value--md">{% if active %}v{{ active.version }}{% else %}—{% endif %}</div>
+    <div class="kpi__meta">{% if active %}{{ active.algorithm }}{% else %}train to activate{% endif %}</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-terminal"></i></span>
+    <div class="kpi__label">Train command</div>
+    <div class="kpi__value mono kpi__value--xs">{{ status.train_command|default:"—" }}</div>
+    <div class="kpi__meta"><button class="btn btn-sm btn-ghost" data-copy="{{ status.train_command }}"><i class="bi bi-clipboard"></i> Copy</button></div>
+  </div>
+</div>
+
+<div class="grid grid-2 mb-24">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-info-circle"></i> Model metadata</h3></div>
+    <div class="card__body">
+      <dl class="definition-list">
+        <dt>Task</dt><dd>{{ model.get_task_type_display }}</dd>
+        <dt>Target label</dt><dd>{{ model.target_label|default:"—" }}</dd>
+        <dt>Algorithm</dt><dd>{{ active.algorithm|default:"—" }}</dd>
+        <dt>Library</dt><dd>{{ active.library|default:"—" }}</dd>
+        <dt>Version</dt><dd>{% if active %}v{{ active.version }}{% else %}—{% endif %}</dd>
+        <dt>Trained at</dt><dd>{% if active %}{{ active.trained_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</dd>
+        <dt>Train / test rows</dt><dd>{{ active.training_rows|intcomma|default:"—" }} / {{ active.test_rows|intcomma|default:"—" }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-activity"></i> Active version — held-out metrics</h3>
+      <div class="card__spacer"></div>
+      {% if active %}<span class="badge badge-ok">v{{ active.version }}</span>{% endif %}
+    </div>
+    <div class="card__body p-0">
+      {% if active %}
+        {% if active.metrics %}
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Metric</th><th class="num">Value</th></tr></thead>
+              <tbody>
+                {% for key, value in active.metrics.items %}
+                  <tr><td class="mono tiny">{{ key }}</td><td class="num">{% if value is None %}<span class="dim">—</span>{% else %}{{ value }}{% endif %}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="card__body"><span class="small dim">No metrics recorded for this version.</span></div>
+        {% endif %}
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-activity"></i>
+          <h3>No active version</h3>
+          <p>{{ status.message }}</p>
+        </div>
+      {% endif %}
+    </div>
+    {% if active and active.score_interpretation %}
+      <div class="card__foot">
+        <div class="disclaimer mb-8"><strong>Score interpretation.</strong> {{ active.score_interpretation }}</div>
+        {% if active.limitations %}<div class="disclaimer"><strong>Limitations.</strong> {{ active.limitations }}</div>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if not active %}
+  <div class="alert alert-warning mb-16">
+    <i class="bi bi-exclamation-triangle"></i>
+    <div class="alert__body">
+      <strong>No active version.</strong>
+      {{ status.message }}
+    </div>
+  </div>
+{% endif %}
+
+<div class="card mb-16">
+  <div class="card__head">
+    <h3><i class="bi bi-layers"></i> Versions</h3>
+    <div class="card__spacer"></div>
+    <span class="badge badge-muted">{{ versions|length }}</span>
+  </div>
+  <div class="card__body p-0">
+    {% if versions %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Version</th><th>Algorithm</th><th>Dataset</th><th class="num">Train / test rows</th><th>Metrics</th><th>Active</th><th class="num">Trained</th></tr>
+          </thead>
+          <tbody>
+            {% for version in versions %}
+              <tr>
+                <td class="mono">v{{ version.version }}</td>
+                <td class="tiny">{{ version.algorithm }}<div class="dim">{{ version.library }}</div></td>
+                <td class="tiny">{{ version.dataset_version|default:"—" }}</td>
+                <td class="num">{{ version.training_rows|intcomma }} / {{ version.test_rows|intcomma }}</td>
+                <td class="tiny">{{ version.metric_summary }}</td>
+                <td>{% if version.is_active %}<span class="badge badge-ok">Active</span>{% else %}<span class="badge badge-muted">—</span>{% endif %}</td>
+                <td class="num tiny">{{ version.trained_at|date:"Y-m-d H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-layers"></i>
+        <h3>No versions yet</h3>
+        <p>Train this model from the AI Models console, or run:</p>
+        <p class="small mono">{{ status.train_command }}</p>
+        <a class="btn btn-sm" href="{% url 'ai_engine:model_list' %}"><i class="bi bi-cpu"></i> Open the model console</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-list-check"></i> Recent jobs</h3>
+    <div class="card__spacer"></div>
+    <a class="btn btn-sm btn-ghost" href="{% url 'ai_engine:job_list' %}">All jobs <i class="bi bi-arrow-right"></i></a>
+  </div>
+  <div class="card__body p-0">
+    {% if jobs %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th class="num">#</th><th>Status</th><th>Mode</th><th class="num">Seed</th><th class="num">Duration</th><th class="num">Started</th><th></th></tr></thead>
+          <tbody>
+            {% for job in jobs %}
+              <tr>
+                <td class="num">{{ job.pk }}</td>
+                <td><span class="badge {% if job.status == 'succeeded' %}badge-ok{% elif job.status == 'failed' %}badge-danger{% elif job.status == 'blocked' %}badge-warn{% else %}badge-muted{% endif %}">{{ job.get_status_display }}</span></td>
+                <td class="tiny">{{ job.execution_mode }}</td>
+                <td class="num">{{ job.random_seed }}</td>
+                <td class="num tiny">{% if job.duration_seconds is not None %}{{ job.duration_seconds }}s{% else %}—{% endif %}</td>
+                <td class="num tiny">{{ job.created_at|date:"Y-m-d H:i" }}</td>
+                <td class="text-right"><a class="btn btn-sm btn-ghost" href="{% url 'ai_engine:job_detail' job.pk %}">View</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty"><i class="bi bi-list-check"></i><h3>No jobs</h3><p>This model has never been trained in this environment.</p></div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

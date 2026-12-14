@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-shield-lock"></i> Administration</span>
+    <h1>Administration console</h1>
+    <p>Users, audit trail, configuration and data retention — every figure drawn from live database records.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'administration:users' %}"><i class="bi bi-people"></i> Users</a>
+    <a class="btn" href="{% url 'administration:audit_log' %}"><i class="bi bi-journal-text"></i> Audit log</a>
+    <a class="btn btn-ghost" href="{% url 'administration:config' %}"><i class="bi bi-sliders"></i> Configuration</a>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-people"></i></span>
+    <div class="kpi__label">Total users</div>
+    <div class="kpi__value">{{ total_users|intcomma }}</div>
+    <div class="kpi__meta">registered accounts</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-person-check"></i></span>
+    <div class="kpi__label">Active users</div>
+    <div class="kpi__value">{{ active_users|intcomma }}</div>
+    <div class="kpi__meta">enabled accounts</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-shield-lock"></i></span>
+    <div class="kpi__label">Administrators</div>
+    <div class="kpi__value">{{ administrators|intcomma }}</div>
+    <div class="kpi__meta">privileged accounts</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-journal-text"></i></span>
+    <div class="kpi__label">Audit events (24h)</div>
+    <div class="kpi__value">{{ audit_events_24h|intcomma }}</div>
+    <div class="kpi__meta">last 24 hours</div>
+  </div>
+</div>
+
+<div class="grid grid-3 mb-24">
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-database"></i></span>
+    <div class="kpi__label">Datasets</div>
+    <div class="kpi__value">{{ dataset_count|intcomma }}</div>
+    <div class="kpi__meta">registered sources</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-cpu"></i></span>
+    <div class="kpi__label">Model versions</div>
+    <div class="kpi__value">{{ model_versions|intcomma }}</div>
+    <div class="kpi__meta">trained artifacts</div>
+  </div>
+  <div class="card kpi">
+    <span class="kpi__icon"><i class="bi bi-file-earmark-pdf"></i></span>
+    <div class="kpi__label">Generated reports</div>
+    <div class="kpi__value">{{ report_count|intcomma }}</div>
+    <div class="kpi__meta">PDF reports</div>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card__head"><h3><i class="bi bi-link-45deg"></i> Quick links</h3></div>
+  <div class="card__body">
+    <div class="flex flex-wrap gap-8">
+      <a class="btn btn-sm" href="{% url 'administration:users' %}"><i class="bi bi-people"></i> Users</a>
+      <a class="btn btn-sm" href="{% url 'administration:audit_log' %}"><i class="bi bi-journal-text"></i> Audit log</a>
+      <a class="btn btn-sm" href="{% url 'administration:config' %}"><i class="bi bi-sliders"></i> Configuration</a>
+      <a class="btn btn-sm" href="{% url 'administration:retention' %}"><i class="bi bi-hourglass-split"></i> Retention</a>
+      <a class="btn btn-sm btn-ghost" href="{% url 'datasets:list' %}"><i class="bi bi-database"></i> Datasets</a>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2 mb-16">
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-sliders"></i> System configuration</h3>
+      <div class="card__spacer"></div>
+      <a class="btn btn-sm btn-ghost" href="{% url 'administration:config' %}">Manage <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="card__body p-0">
+      {% if configs %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Key</th><th>Type</th><th>Public</th></tr></thead>
+            <tbody>
+              {% for c in configs %}
+                <tr>
+                  <td class="mono">{{ c.key }}</td>
+                  <td class="small muted">{{ c.get_value_type_display }}</td>
+                  <td>
+                    {% if c.is_public %}<span class="badge badge-ok">Public</span>
+                    {% else %}<span class="badge badge-muted">Private</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-sliders"></i>
+          <h3>No configuration keys</h3>
+          <p>Create one from the configuration page to store operator-editable (non-secret) settings.</p>
+          <a class="btn btn-sm" href="{% url 'administration:config' %}"><i class="bi bi-plus-lg"></i> Add a key</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head">
+      <h3><i class="bi bi-hourglass-split"></i> Data retention</h3>
+      <div class="card__spacer"></div>
+      <a class="btn btn-sm btn-ghost" href="{% url 'administration:retention' %}">Manage <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="card__body p-0">
+      {% if policies %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Entity</th><th class="num">Days</th><th>Auto purge</th></tr></thead>
+            <tbody>
+              {% for p in policies %}
+                <tr>
+                  <td>{{ p.get_entity_display }}</td>
+                  <td class="num">{{ p.retention_days }}</td>
+                  <td>
+                    {% if p.auto_purge %}<span class="badge badge-warn">On</span>
+                    {% else %}<span class="badge badge-muted">Off</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-hourglass"></i>
+          <h3>No retention policies</h3>
+          <p>Define privacy-by-design windows from the retention page.</p>
+          <a class="btn btn-sm" href="{% url 'administration:retention' %}"><i class="bi bi-hourglass-split"></i> Open retention</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3><i class="bi bi-clock-history"></i> Recent audit events</h3>
+    <div class="card__spacer"></div>
+    <a class="btn btn-sm btn-ghost" href="{% url 'administration:audit_log' %}">Full log <i class="bi bi-arrow-right"></i></a>
+  </div>
+  <div class="card__body p-0">
+    {% if recent_audit %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>When</th><th>Action</th><th>User</th><th>Description</th><th class="num">Status</th></tr></thead>
+          <tbody>
+            {% for log in recent_audit %}
+              <tr>
+                <td class="tiny muted nowrap">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td><span class="badge {{ log.badge_class }}">{{ log.get_action_display }}</span></td>
+                <td class="small">{{ log.user.display_name|default:"anonymous" }}</td>
+                <td class="small">{{ log.description|default:"—" }}</td>
+                <td class="num tiny muted">{{ log.status_code|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <i class="bi bi-journal"></i>
+        <h3>No audit events</h3>
+        <p>Security-relevant actions will appear here as they occur.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Pharmacogenomics analyzer{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div class="page-head__text">
+    <span class="eyebrow"><i class="bi bi-cpu"></i> Pharmacogenomics</span>
+    <h1>Pharmacogenomics analyzer</h1>
+    <p>Analyse a de-identified genetic profile against a drug using a deterministic, provenance-preserving lookup of imported CPIC / PharmGKB guidance.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn" href="{% url 'genomics:profile_upload' %}"><i class="bi bi-cloud-arrow-up"></i> Upload profile</a>
+    <a class="btn btn-ghost" href="{% url 'pharmacogenomics:history' %}"><i class="bi bi-clock-history"></i> History</a>
+    <a class="btn btn-ghost" href="{% url 'reports:list' %}"><i class="bi bi-file-earmark-pdf"></i> Reports</a>
+  </div>
+</div>
+
+{% if not guideline_count %}
+  <div class="alert alert-warning mb-16">
+    <i class="bi bi-exclamation-triangle"></i>
+    <div class="alert__body">
+      <strong>No pharmacogenomic guidance is loaded.</strong>
+      An analysis can still be run, but every gene will report that guidance is unavailable until
+      curated CPIC / PharmGKB recommendations are imported:
+      <code>python manage.py import_biomedical_data --source cpic</code>
+    </div>
+  </div>
+{% endif %}
+
+<div class="grid grid-2 mb-16">
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-person-badge"></i> Run an analysis</h3></div>
+    <div class="card__body">
+      {% if profiles %}
+        <form method="post" action="{% url 'pharmacogenomics:analyzer' %}" novalidate>
+          {% csrf_token %}
+          <div class="form-group">
+            <label class="form-label" for="profile">Genetic profile <span class="req">*</span></label>
+            <select class="form-select" id="profile" name="profile" required>
+              <option value="">Select a profile…</option>
+              {% for profile in profiles %}
+                <option value="{{ profile.pk }}" {% if selected_profile_id == profile.pk|stringformat:"s" %}selected{% endif %}>
+                  {{ profile.name }} — {{ profile.get_status_display }} ({{ profile.created_at|date:"Y-m-d" }})
+                </option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Only profiles you are permitted to view are listed.</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="drug_name">Drug name <span class="req">*</span></label>
+            <input class="form-control" type="text" id="drug_name" name="drug_name"
+                   list="drug-suggestions" value="{{ drug_name }}"
+                   placeholder="e.g. clopidogrel, codeine, warfarin">
+            <datalist id="drug-suggestions">
+              {% for drug in linked_drugs %}<option value="{{ drug.name }}">{% endfor %}
+            </datalist>
+            <div class="form-text">Matched against the guideline's published drug/class name.</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="drug">Link a drug record <span class="dim">(optional)</span></label>
+            <select class="form-select" id="drug" name="drug">
+              <option value="">No linked record</option>
+              {% for drug in linked_drugs %}
+                <option value="{{ drug.pk }}" {% if selected_drug_id == drug.pk|stringformat:"s" %}selected{% endif %}>
+                  {{ drug.name }}{% if drug.generic_name %} ({{ drug.generic_name }}){% endif %}
+                </option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Only drugs that already have curated guidance are listed.</div>
+          </div>
+
+          <div class="flex items-center gap-8 flex-wrap">
+            <button class="btn btn-primary" type="submit">
+              <i class="bi bi-cpu"></i> Run analysis
+            </button>
+            <a class="btn btn-ghost" href="{% url 'pharmacogenomics:history' %}">
+              <i class="bi bi-clock-history"></i> History
+            </a>
+          </div>
+        </form>
+      {% else %}
+        <div class="empty">
+          <i class="bi bi-file-earmark-medical"></i>
+          <h3>No genetic profiles available</h3>
+          <p class="small">Upload a genetic profile first, then return here to analyse it against a drug.</p>
+          <a class="btn btn-primary" href="{% url 'genomics:profile_upload' %}"><i class="bi bi-cloud-arrow-up"></i> Upload profile</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3><i class="bi bi-info-circle"></i> How this works</h3></div>
+    <div class="card__body">
+      <p class="small muted">The engine performs a deterministic, provenance-preserving lookup:</p>
+      <ol class="small muted">
+        <li>Variant calls are mapped to genes (via the catalogue variant or gene symbol).</li>
+        <li>Published <strong>DiplotypeInterpretation</strong> rows map an observed diplotype to a phenotype and activity score.</li>
+        <li>Matching <strong>PharmacogeneGuideline</strong> rows supply the recommendation, implication, evidence level and source.</li>
+        <li>Where nothing matches, the finding states that guidance is unavailable and lists what was checked.</li>
+      </ol>
+      <div class="disclaimer">
+        <strong>No recommendation is ever invented.</strong> Evidence levels and provenance are reproduced
+        verbatim from imported records. A trained drug-response model, when present, is attached only as a
+        clearly-labelled secondary model signal — never as clinical guidance.
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
